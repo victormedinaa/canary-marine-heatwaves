@@ -1,0 +1,84 @@
+[project]
+name = "canary-mhw"
+version = "0.2.0"
+description = "Marine heatwaves in the Canary Current system from satellite SST, and forecast skill on heatwave days"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Victor Medina" }]
+requires-python = ">=3.12"
+dependencies = [
+    "copernicusmarine==2.5.2",
+    "dask==2026.11.0",
+    "matplotlib==3.11.2",
+    "numpy==2.5.5",
+    "pandas==3.1.2",
+    "pydantic==2.14.4",
+    "pyyaml==6.0.4",
+    "scipy==1.18.1",
+    "torch==2.15.0",
+    "xarray==2026.12.0",
+    "zarr==3.4.2",
+]
+
+[project.optional-dependencies]
+aurora = ["microsoft-aurora==2.0.1", "torchvision==0.29.1"]
+
+[project.scripts]
+canary-mhw = "canary_mhw.cli:main"
+
+[dependency-groups]
+dev = [
+    "hypothesis==6.173.2",
+    "mypy==2.4.1",
+    "pandas-stubs==3.1.2.261202",
+    "pre-commit==4.7.0",
+    "pytest==9.2.0",
+    "ruff==0.17.7",
+    "types-pyyaml==6.0.12.20261206",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/canary_mhw"]
+
+[tool.uv]
+default-groups = ["dev"]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "PL", "RUF", "NPY", "PT"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["PLR2004"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["copernicusmarine.*", "aurora.*", "scipy.*", "zarr.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not slow and not gpu' --strict-markers"
+markers = [
+    "slow: longer than a few seconds",
+    "gpu: needs a CUDA device",
+]

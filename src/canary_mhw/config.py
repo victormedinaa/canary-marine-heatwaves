@@ -1,0 +1,255 @@
+"""Validated experiment configuration loaded from YAML."""
+
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+from typing import Annotated, Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class FrozenModel(BaseModel):
+    """Base for immutable configuration sections that reject unknown keys."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class BoundingBox(FrozenModel):
+    """Longitude and latitude bounds in degrees east and north, inclusive."""
+
+    lon_min: float
+    lon_max: float
+    lat_min: float
+    lat_max: float
+
+    @model_validator(mode="after")
+    def _ordered(self) -> BoundingBox:
+        if self.lon_min >= self.lon_max or self.lat_min >= self.lat_max:
+            raise ValueError(f"bounding box is empty or inverted: {self}")
+        return self
+
+
+class YearRange(FrozenModel):
+    """Whole calendar years, both ends inclusive."""
+
+    first: int
+    last: int
+
+    @model_validator(mode="after")
+    def _ordered(self) -> YearRange:
+        if self.first > self.last:
+            raise ValueError(f"year range is inverted: {self.first} > {self.last}")
+        return self
+
+    def years(self) -> list[int]:
+        """Every year in the range."""
+        return list(range(self.first, self.last + 1))
+
+    def __contains__(self, year: object) -> bool:
+        return isinstance(year, int) and self.first <= year <= self.last
+
+
+class DataConfig(FrozenModel):
+    """Where the SST comes from and where it is stored.
+
+    The defaults describe the Copernicus Marine product verified on 2026-12-12
+    (see ``docs/decisions.md``).
+    """
+
+    product_id: str = "SST_GLO_SST_L4_REP_OBSERVATIONS_010_024"
+    product_title: str = "ESA SST CCI and C3S reprocessed sea surface temperature analyses"
+    product_doi: str = "10.48670/moi-00169"
+    dataset_id: str = "ESACCI-GLO-SST-L4-REP-OBS-SST"
+    dataset_version: str = "202603"
+    sst_variable: str = "analysed_sst"
+    mask_variable: str = "mask"
+    mask_date: date = date(2000, 1, 1)
+    bbox: BoundingBox
+    period: YearRange
+    raw_dir: Path
+    store: Path
+    coarse_store: Path
+    spatial_chunk: int = Field(default=50, gt=0)
+
+
+class SyntheticConfig(FrozenModel):
+    """Size and seed of the synthetic dataset that mimics the product schema."""
+
+    n_lat: int = Field(gt=4)
+    n_lon: int = Field(gt=4)
+    seed: int = 0
+    trend_c_per_decade: float = 0.2
+    injected_event_year: int = 2023
+    injected_event_peak_c: float = 2.5
+
+
+class BoxRegion(FrozenModel):
+    """Sea cells inside a longitude-latitude box."""
+
+    kind: Literal["box"] = "box"
+    name: str
+    bbox: BoundingBox
+
+
+class CoastalBandRegion(FrozenModel):
+    """Sea cells within ``width_km`` of the largest connected land mass.
+
+    The largest land component is the African continent in the Canary box, so
+    island coastlines do not count as coast for this band.
+    """
+
+    kind: Literal["coastal_band"] = "coastal_band"
+    name: str
+    width_km: float = Field(gt=0)
+    lat_min: float
+    lat_max: float
+
+
+RegionConfig = Annotated[BoxRegion | CoastalBandRegion, Field(discriminator="kind")]
+
+
+class DetectionConfig(FrozenModel):
+    """Marine-heatwave definition of Hobday et al. (2016)."""
+
+    baseline: YearRange
+    window_half_width_days: int = Field(default=5, ge=0)
+    smoothing_width_days: int = Field(default=31, gt=0)
+    percentile: float = Field(default=90.0, gt=0, lt=100)
+    min_duration_days: int = Field(default=5, gt=0)
+    max_gap_days: int = Field(default=2, ge=0)
+    map_coarsen: int = Field(default=1, gt=0)
+
+    @model_validator(mode="after")
+    def _odd_smoothing(self) -> DetectionConfig:
+        if self.smoothing_width_days % 2 == 0:
+            raise ValueError("smoothing_width_days must be odd so the window is centred")
+        return self
+
+
+class TrendConfig(FrozenModel):
+    """Decade bins and the block bootstrap used for trend confidence intervals."""
+
+    decade_start: int = 1982
+    decade_length_years: int = Field(default=10, gt=0)
+    bootstrap_block_years: int = Field(default=3, gt=0)
+    bootstrap_samples: int = Field(default=2000, gt=0)
+    seed: int = 0
+
+
+class SplitConfig(FrozenModel):
+    """Whole-year forecast splits; they must not overlap."""
+
+    train: YearRange
+    validation: YearRange
+    test: YearRange
+
+    @model_validator(mode="after")
+    def _disjoint(self) -> SplitConfig:
+        sets = [set(r.years()) for r in (self.train, self.validation, self.test)]
+        if sets[0] & sets[1] or sets[0] & sets[2] or sets[1] & sets[2]:
+            raise ValueError("train, validation and test years overlap")
+        return self
+
+
+class UNetConfig(FrozenModel):
+    """Size and optimisation settings of the small U-Net forecaster."""
+
+    base_channels: int = Field(default=16, gt=0)
+    depth: int = Field(default=2, gt=0)
+    epochs: int = Field(default=8, gt=0)
+    batch_size: int = Field(default=32, gt=0)
+    learning_rate: float = Field(default=1e-3, gt=0)
+    patience_epochs: int = Field(default=2, gt=0)
+    max_train_samples: int | None = Field(default=None, gt=0)
+    seeds: tuple[int, ...] = (0,)
+
+
+class AuroraConfig(FrozenModel):
+    """Fine-tuning of Aurora on SST anomalies; ``size`` picks the stand-in or the real model.
+
+    ``tiny`` builds a randomly initialised model small enough for CPU smoke runs
+    and never loads a checkpoint. ``pretrained`` builds the 0.25-degree
+    pretrained architecture and loads its checkpoint from the Hugging Face hub
+    at a pinned revision.
+    """
+
+    size: Literal["tiny", "pretrained"] = "tiny"
+    checkpoint_repo: str = "microsoft/aurora"
+    checkpoint_name: str = "aurora-0.25-pretrained.ckpt"
+    checkpoint_revision: str = "0be7e57c685dac86b78c4a19a3ab149d13c6a3dd"
+    use_lora: bool = True
+    train_steps: int = Field(default=2, gt=0)
+    batch_size: int = Field(default=1, gt=0)
+    learning_rate: float = Field(default=3e-4, gt=0)
+    device: Literal["cpu", "cuda"] = "cpu"
+
+
+class ForecastConfig(FrozenModel):
+    """Anomaly forecasts at leads 1..``max_lead_days`` on a coarsened grid."""
+
+    coarsen: int = Field(default=5, gt=0)
+    max_lead_days: int = Field(default=10, gt=0)
+    history_days: int = Field(default=3, gt=0)
+    splits: SplitConfig
+    bootstrap_block_days: int = Field(default=10, gt=0)
+    bootstrap_samples: int = Field(default=1000, gt=0)
+    models: tuple[
+        Literal["persistence", "damped_persistence", "climatology", "unet", "aurora"], ...
+    ] = (
+        "persistence",
+        "damped_persistence",
+        "climatology",
+        "unet",
+    )
+    unet: UNetConfig = UNetConfig()
+    aurora: AuroraConfig = AuroraConfig()
+    seed: int = 0
+
+
+class ExperimentConfig(FrozenModel):
+    """Everything one run needs; ``source`` picks real or synthetic data."""
+
+    name: str
+    source: Literal["copernicus", "synthetic"]
+    data: DataConfig
+    synthetic: SyntheticConfig | None = None
+    regions: tuple[RegionConfig, ...]
+    detection: DetectionConfig
+    trends: TrendConfig = TrendConfig()
+    event_year: int = 2023
+    forecast: ForecastConfig
+    output_dir: Path
+
+    @model_validator(mode="after")
+    def _consistent(self) -> ExperimentConfig:
+        if self.source == "synthetic" and self.synthetic is None:
+            raise ValueError("source 'synthetic' needs a 'synthetic' section")
+        if not set(self.detection.baseline.years()) <= set(self.data.period.years()):
+            raise ValueError("detection baseline must lie inside the data period")
+        if not set(self.detection.baseline.years()) <= set(self.forecast.splits.train.years()):
+            raise ValueError("the anomaly climatology baseline must lie inside the train years")
+        if self.event_year not in self.data.period:
+            raise ValueError(f"event_year {self.event_year} is outside the data period")
+        names = [r.name for r in self.regions]
+        if len(set(names)) != len(names):
+            raise ValueError(f"region names repeat: {names}")
+        return self
+
+
+def load_config(path: Path) -> ExperimentConfig:
+    """Read and validate an experiment YAML file.
+
+    Raises
+    ------
+    FileNotFoundError
+        If ``path`` does not exist.
+    pydantic.ValidationError
+        If the file does not describe a valid experiment.
+    """
+    if not path.is_file():
+        raise FileNotFoundError(f"config file not found: {path}")
+    with path.open(encoding="utf-8") as handle:
+        raw = yaml.safe_load(handle)
+    return ExperimentConfig.model_validate(raw)
