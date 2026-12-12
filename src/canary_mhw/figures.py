@@ -11,7 +11,9 @@ mpl.use("Agg")
 
 import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 import xarray as xr
+from matplotlib.axes import Axes
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
@@ -121,6 +123,50 @@ def decade_figure(config: ExperimentConfig, directory: Path) -> Path:
     return _save(figure, directory, "decades.png")
 
 
+def _event_year_series(ax: Axes, daily: pd.DataFrame, title: str) -> None:
+    in_event = daily["in_event"].astype(bool) & (daily["sst"] > daily["threshold"])
+    ax.fill_between(
+        daily["date"],
+        daily["threshold"],
+        daily["sst"],
+        where=in_event,
+        color=EVENT_SHADE,
+        alpha=0.45,
+        linewidth=0,
+        label="heatwave",
+    )
+    ax.plot(daily["date"], daily["sst"], color="#191919", linewidth=1.2, label="SST")
+    ax.plot(daily["date"], daily["clim_mean"], color=SERIES_COLOURS[0], label="climatology")
+    ax.plot(
+        daily["date"],
+        daily["threshold"],
+        color=SERIES_COLOURS[0],
+        linestyle="--",
+        linewidth=1.2,
+        label="90th percentile",
+    )
+    ax.set_title(title, loc="left")
+
+
+def _extent_panel(ax: Axes, extent: pd.DataFrame, names: list[str]) -> None:
+    for colour, name in zip(SERIES_COLOURS, names, strict=False):
+        ax.plot(extent["date"], extent[name], color=colour, label=name)
+    ax.set(title="Fraction of cells in a heatwave", ylim=(0, 1))
+    ax.tick_params(axis="x", labelrotation=45)
+    ax.legend(frameon=False, fontsize=7)
+
+
+def _footprint_panel(figure: Figure, ax: Axes, cells: xr.Dataset, year: int) -> None:
+    days = cells["event_year_heatwave_days"]
+    mesh = ax.pcolormesh(
+        days["longitude"], days["latitude"], days, cmap=SEQUENTIAL, shading="nearest"
+    )
+    figure.colorbar(mesh, ax=ax, shrink=0.7, label=f"heatwave days in {year}")
+    ax.set(title=f"Per-cell heatwave days, {year}", xlabel="longitude", ylabel="latitude")
+    ax.set_aspect("equal")
+    ax.grid(False)
+
+
 def event_figure(config: ExperimentConfig, directory: Path) -> Path:
     """Event-year SST against climatology and threshold per region, plus extent and footprint."""
     year = config.event_year
@@ -130,50 +176,36 @@ def event_figure(config: ExperimentConfig, directory: Path) -> Path:
     grid = figure.add_gridspec(len(names), 2, width_ratios=(2.2, 1))
     for i, name in enumerate(names):
         daily = read_result(config, f"mhw_daily_{name}.csv", ("date",))
-        daily = daily[daily["date"].dt.year == year]
         ax = figure.add_subplot(grid[i, 0])
-        ax.fill_between(
-            daily["date"],
-            daily["threshold"],
-            daily["sst"],
-            where=daily["in_event"].astype(bool) & (daily["sst"] > daily["threshold"]),
-            color=EVENT_SHADE,
-            alpha=0.45,
-            linewidth=0,
-            label="heatwave",
-        )
-        ax.plot(daily["date"], daily["sst"], color="#191919", linewidth=1.2, label="SST")
-        ax.plot(daily["date"], daily["clim_mean"], color=SERIES_COLOURS[0], label="climatology")
-        ax.plot(
-            daily["date"],
-            daily["threshold"],
-            color=SERIES_COLOURS[0],
-            linestyle="--",
-            linewidth=1.2,
-            label="90th percentile",
-        )
-        twin_title = f"{name}: area-mean SST (degC); peak extent {extent[name].max():.0%} of cells"
-        ax.set_title(twin_title, loc="left")
+        title = f"{name}: area-mean SST (degC); peak extent {extent[name].max():.0%} of cells"
+        _event_year_series(ax, daily[daily["date"].dt.year == year], title)
         if i == 0:
             ax.legend(frameon=False, ncol=4, loc="upper left", fontsize=8)
-    ax_extent = figure.add_subplot(grid[-1, 1])
-    for colour, name in zip(SERIES_COLOURS, names, strict=False):
-        ax_extent.plot(extent["date"], extent[name], color=colour, label=name)
-    ax_extent.set(title="Fraction of cells in a heatwave", ylim=(0, 1))
-    ax_extent.tick_params(axis="x", labelrotation=45)
-    ax_extent.legend(frameon=False, fontsize=7)
+    _extent_panel(figure.add_subplot(grid[-1, 1]), extent, names)
+    map_slot = grid[:-1, 1] if len(names) > 1 else grid[0, 1]
     cells = xr.open_dataset(output_path(config, "mhw_cells.nc"))
-    ax_map = figure.add_subplot(grid[:-1, 1] if len(names) > 1 else grid[0, 1])
-    days = cells["event_year_heatwave_days"]
-    mesh = ax_map.pcolormesh(
-        days["longitude"], days["latitude"], days, cmap=SEQUENTIAL, shading="nearest"
-    )
-    figure.colorbar(mesh, ax=ax_map, shrink=0.7, label=f"heatwave days in {year}")
-    ax_map.set(title=f"Per-cell heatwave days, {year}", xlabel="longitude", ylabel="latitude")
-    ax_map.set_aspect("equal")
-    ax_map.grid(False)
+    _footprint_panel(figure, figure.add_subplot(map_slot), cells, year)
     figure.tight_layout()
     return _save(figure, directory, f"event_{year}.png")
+
+
+def _skill_panel(ax: Axes, skill: pd.DataFrame, models: list[str]) -> None:
+    for colour, model in zip(SERIES_COLOURS, models, strict=False):
+        for regime, style in (("heatwave", "-"), ("normal", "--")):
+            rows = skill[(skill["model"] == model) & (skill["regime"] == regime)]
+            if rows.empty:
+                continue
+            ax.plot(
+                rows["lead_days"], rows["rmse_c"], style, color=colour, label=f"{model}, {regime}"
+            )
+            ax.fill_between(
+                rows["lead_days"],
+                rows["rmse_c_ci_low"],
+                rows["rmse_c_ci_high"],
+                color=colour,
+                alpha=0.12,
+                linewidth=0,
+            )
 
 
 def skill_figure(config: ExperimentConfig, directory: Path) -> Path:
@@ -185,30 +217,7 @@ def skill_figure(config: ExperimentConfig, directory: Path) -> Path:
         1, len(regions), figsize=(3.6 * len(regions), 3.3), sharey=True, squeeze=False
     )
     for ax, region in zip(axes[0], regions, strict=True):
-        for colour, model in zip(SERIES_COLOURS, models, strict=False):
-            for regime, style in (("heatwave", "-"), ("normal", "--")):
-                rows = skill[
-                    (skill["region"] == region)
-                    & (skill["model"] == model)
-                    & (skill["regime"] == regime)
-                ]
-                if rows.empty:
-                    continue
-                ax.plot(
-                    rows["lead_days"],
-                    rows["rmse_c"],
-                    style,
-                    color=colour,
-                    label=f"{model}, {regime}",
-                )
-                ax.fill_between(
-                    rows["lead_days"],
-                    rows["rmse_c_ci_low"],
-                    rows["rmse_c_ci_high"],
-                    color=colour,
-                    alpha=0.12,
-                    linewidth=0,
-                )
+        _skill_panel(ax, skill[skill["region"] == region], models)
         ax.set(title=region, xlabel="lead (days)")
     axes[0][0].set_ylabel("RMSE of SST anomaly (degC)")
     axes[0][-1].legend(frameon=False, fontsize=7, loc="upper left", bbox_to_anchor=(1.0, 1.0))
@@ -216,6 +225,7 @@ def skill_figure(config: ExperimentConfig, directory: Path) -> Path:
         "Test-year RMSE by lead: heatwave days (solid), normal days (dashed), "
         "95% block-bootstrap bands",
         x=0.01,
+        y=1.04,
         ha="left",
     )
     return _save(figure, directory, "skill_vs_lead.png")
