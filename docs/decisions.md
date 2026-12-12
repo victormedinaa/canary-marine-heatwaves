@@ -59,3 +59,23 @@ Context. `microsoft-aurora==2.0.1` is the latest release on PyPI. Its source con
 Choice. Pin 2.0.1 as an optional extra. Start from the 0.25 degree pretrained checkpoint (`aurora-0.25-pretrained.ckpt`, Hugging Face revision `0be7e57c685dac86b78c4a19a3ab149d13c6a3dd`). Add `sst_anomaly` as a surface variable whose embedding and head train from scratch, feed a zero `t` field at one level as the required atmospheric input, set the step to one day, and train LoRA plus the new variable's weights. Checkpoint loading is strict after an explicit merge that drops only weights of unused variables and allows only the new variable and LoRA to stay initialised.
 
 Consequence. The smoke config trains a tiny randomly initialised stand-in on CPU. The pretrained fine-tune needs a GPU with 40 GB or more and has not been run; its scores are `pending`.
+
+## 9. Analysis stores in zarr v3 with an explicit codec
+
+Context. The first real `prepare` run failed in `to_zarr` with `TypeError: Expected a BytesBytesCodec. Got <class 'numcodecs.blosc.Blosc'>`. The toolbox writes zarr v2 stores (int16 with scale and offset, numcodecs Blosc lz4). xarray keeps each variable's encoding when it is opened, and the `time`, `latitude` and `longitude` coordinates carried `compressors=(Blosc(...),)` and v2 chunk sizes into the new dataset. zarr 3.4.2 writes v3 by default and accepts only zarr 3 codecs there. The synthetic generator writes from numpy with no inherited encoding, so the smoke run never hit this.
+
+Options. Pin zarr 2; write the analysis stores as zarr v2 and keep the numcodecs compressor; drop the inherited encoding and set a zarr 3 codec explicitly.
+
+Choice. `store.write_store` drops all inherited encoding and writes `zarr_format=3` with `zarr.codecs.BloscCodec(cname="zstd", clevel=5, shuffle="shuffle")` on every variable. Both `prepare` outputs go through it. The raw stores stay as the toolbox wrote them; zarr 3 reads v2.
+
+Consequence. The output format no longer depends on what the input happened to carry, and zarr stays at the locked 3.4.2. Stores written before this change by the smoke run are v3 with zarr defaults and are overwritten on the next `prepare`. `tests/test_store.py` writes raw stores in the toolbox layout and runs `prepare_stores` on them.
+
+## 10. When a downloaded store counts as complete
+
+Context. A rerun of `download` skipped any path that existed, so a store left half-written by an interrupted run would be kept and would only fail later in `prepare`.
+
+Options. A completion record in the manifest written after each file; a check of the store itself.
+
+Choice. A store is complete when it opens, holds the requested variable, and its time axis has exactly one entry per requested day (365 or 366 for a year, one for the mask). Only metadata and coordinates are read. The check works on stores downloaded before this change, which a manifest record would not. The toolbox writes into `raw_dir/.partial/`; the store moves to its final path only after it passes the check, and an incomplete store at the final path is removed and replaced. Credentials are read only when a request is needed, and the manifest is left untouched when nothing was fetched.
+
+Consequence. A rerun over a complete download makes no toolbox request and needs no credentials. The check does not read chunk data, so a store with deleted chunk files but intact metadata would pass; the toolbox output can no longer end up in that state through an interrupted write, because of the staging move.

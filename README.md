@@ -46,7 +46,7 @@ Outputs land in `outputs/smoke/`: event catalogues, decadal statistics, the even
 ## Running on the real data
 
 1. Create a free Copernicus Marine account, copy `.env.example` to `.env`, fill in both variables and export them (`set -a; source .env; set +a`).
-2. Check what will be fetched, then fetch it. The box is about 300 x 300 cells at 0.05 degrees; 1982-2025 is at most 5.8 GB as float32. One request per year, and years already on disk are skipped.
+2. Check what will be fetched, then fetch it. The box is about 300 x 300 cells at 0.05 degrees; 1982-2025 is at most 5.8 GB as float32. One request per year. Years whose store on disk is complete (right variable, every requested day) are skipped, so a rerun makes no requests.
 
    ```bash
    uv run canary-mhw download --config configs/canary.yaml --dry-run
