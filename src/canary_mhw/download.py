@@ -1,7 +1,11 @@
 """Download the configured SST subset with the Copernicus Marine toolbox.
 
-One request per calendar year keeps every file small enough to retry, and a
-year whose store already exists is skipped. Credentials come from
+One request per calendar year keeps every file small enough to retry. A store
+already on disk is skipped when it is complete: it opens, holds the requested
+variable, and its time axis has exactly one entry for every requested day. The
+toolbox writes into a staging directory under ``raw_dir``; a store is moved
+into place only after it passes that check, so an interrupted run never leaves
+a partial store at its final path. Credentials come from
 ``COPERNICUSMARINE_SERVICE_USERNAME`` and ``COPERNICUSMARINE_SERVICE_PASSWORD``.
 """
 
@@ -10,11 +14,15 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
-from collections.abc import Mapping
+import shutil
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Protocol
+
+import pandas as pd
+import xarray as xr
 
 from canary_mhw.config import DataConfig
 from canary_mhw.rawfiles import raw_mask_path, raw_year_path
@@ -25,10 +33,15 @@ USERNAME_VARIABLE = "COPERNICUSMARINE_SERVICE_USERNAME"
 PASSWORD_VARIABLE = "COPERNICUSMARINE_SERVICE_PASSWORD"
 BYTES_PER_VALUE = 4
 HASH_CHUNK_BYTES = 1 << 20
+STAGING_DIRECTORY = ".partial"
 
 
 class MissingCredentialsError(RuntimeError):
     """Raised when the Copernicus Marine credentials are not in the environment."""
+
+
+class IncompleteDownloadError(RuntimeError):
+    """Raised when the toolbox returns a store that fails the completeness check."""
 
 
 @dataclass(frozen=True)
@@ -127,28 +140,105 @@ def estimated_bytes(data: DataConfig, grid_step_degrees: float = 0.05) -> int:
     return n_lon * n_lat * n_days * BYTES_PER_VALUE
 
 
+def request_target(request: SubsetRequest) -> Path:
+    """Final path of the store a request writes."""
+    return Path(request.output_directory) / request.output_filename
+
+
+def requested_days(request: SubsetRequest) -> pd.DatetimeIndex:
+    """Every calendar day between the request's start and end datetimes."""
+    return pd.date_range(
+        pd.Timestamp(request.start_datetime).normalize(),
+        pd.Timestamp(request.end_datetime).normalize(),
+        freq="D",
+    )
+
+
+def is_complete(path: Path, variable: str, days: pd.DatetimeIndex) -> bool:
+    """Whether the store at ``path`` holds ``variable`` with exactly ``days`` on its time axis.
+
+    Only metadata and coordinates are read. A missing, unreadable or truncated
+    store is incomplete; the reason is logged.
+    """
+    if not path.exists():
+        return False
+    try:
+        with xr.open_zarr(path, consolidated=False) as store:
+            if variable not in store.data_vars:
+                logger.warning("%s lacks variable %s", path, variable)
+                return False
+            stored = pd.DatetimeIndex(store["time"].to_numpy()).normalize()
+    except (OSError, ValueError, KeyError) as error:
+        logger.warning("%s is unreadable: %s", path, error)
+        return False
+    if not stored.equals(days):
+        logger.warning("%s covers %d of %d requested days", path, stored.size, days.size)
+        return False
+    return True
+
+
+def subset_arguments(request: SubsetRequest, credentials: Credentials) -> dict[str, object]:
+    """Keyword arguments for ``subset``: the request fields plus credentials."""
+    return asdict(request) | {
+        "username": credentials.username,
+        "password": credentials.password,
+    }
+
+
+def fetch_into_place(
+    request: SubsetRequest, subset: SubsetCall, credentials: Credentials
+) -> object:
+    """Run ``request`` into a staging directory, check it, then move it to its final path.
+
+    Raises
+    ------
+    IncompleteDownloadError
+        If the staged store fails :func:`is_complete`; the final path is left untouched.
+    """
+    target = request_target(request)
+    staging = target.parent / STAGING_DIRECTORY
+    staged = staging / target.name
+    if staged.exists():
+        shutil.rmtree(staged)
+    staging.mkdir(parents=True, exist_ok=True)
+    arguments = subset_arguments(request, credentials) | {"output_directory": str(staging)}
+    response = subset(**arguments, dry_run=False)
+    if not is_complete(staged, request.variables[0], requested_days(request)):
+        raise IncompleteDownloadError(f"toolbox output {staged} is incomplete; rerun download")
+    if target.exists():
+        logger.warning("replacing incomplete %s", target)
+        shutil.rmtree(target)
+    staged.rename(target)
+    staging.rmdir()
+    return response
+
+
 def run_requests(
-    requests: list[SubsetRequest], subset: SubsetCall, credentials: Credentials, *, dry_run: bool
+    requests: list[SubsetRequest],
+    subset: SubsetCall,
+    credentials_source: Callable[[], Credentials],
+    *,
+    dry_run: bool,
 ) -> list[object]:
-    """Call ``subset`` once per request that has no output yet."""
+    """Call ``subset`` once per request whose store is not complete on disk.
+
+    ``credentials_source`` is called only when a request is needed, so a rerun
+    over a complete download works without credentials.
+    """
     responses = []
     for request in requests:
-        target = Path(request.output_directory) / request.output_filename
-        if target.exists() and not dry_run:
-            logger.info("skip existing %s", target)
+        target = request_target(request)
+        if is_complete(target, request.variables[0], requested_days(request)):
+            logger.info("skip complete %s", target)
             continue
-        Path(request.output_directory).mkdir(parents=True, exist_ok=True)
         logger.info(
             "request %s %s..%s", request.variables, request.start_datetime, request.end_datetime
         )
-        responses.append(
-            subset(
-                **asdict(request),
-                username=credentials.username,
-                password=credentials.password,
-                dry_run=dry_run,
-            )
-        )
+        credentials = credentials_source()
+        if dry_run:
+            responses.append(subset(**subset_arguments(request, credentials), dry_run=True))
+            continue
+        responses.append(fetch_into_place(request, subset, credentials))
     return responses
 
 
@@ -167,7 +257,7 @@ def download_record(data: DataConfig, requests: list[SubsetRequest]) -> dict[str
     """Dataset identity, grid request, download date and per-file checksums."""
     files = {}
     for request in requests:
-        path = Path(request.output_directory) / request.output_filename
+        path = request_target(request)
         if path.exists():
             files[path.name] = directory_sha256(path)
     return {
