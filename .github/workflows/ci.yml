@@ -17,3 +17,8 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy src
       - run: uv run pytest
+      - run: uv run canary-mhw synthesize --config configs/smoke.yaml
+      - run: uv run canary-mhw prepare --config configs/smoke.yaml
+      - run: uv run canary-mhw headline --config configs/smoke.yaml
+      - run: uv run canary-mhw detect --config configs/smoke_aurora.yaml
+      - run: uv run canary-mhw forecast --config configs/smoke_aurora.yaml
