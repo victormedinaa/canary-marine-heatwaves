@@ -1,125 +1,138 @@
-# Aurora Fine-Tuning with Oceanographic Data
+# Canary marine heatwaves
 
-This repository contains the code and resources for the fine-tuning of Microsoft's Aurora model with oceanographic data from the Copernicus Marine Service. This work is detailed in the following paper:
+[![CI](https://github.com/victormedinaa/OceanAuroraForecast/actions/workflows/ci.yml/badge.svg)](https://github.com/victormedinaa/OceanAuroraForecast/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](pyproject.toml)
 
+A marine-heatwave record for the Canary Islands and the Canary upwelling from 1982 to 2025, built from the ESA SST CCI satellite analysis with the Hobday et al. (2016) definition, plus a test of whether 1-10 day SST forecasts lose skill on heatwave days.
+
+## Question
+
+How have marine heatwaves around the Canary Islands and along the north-west African upwelling changed in frequency, duration and intensity since 1982? How did the 2023 event compare with the rest of the record? And do simple forecasts, from persistence to a small U-Net, get worse on heatwave days than on normal days at leads of 1 to 10 days?
+
+## Headline
+
+The real-data run has not been done yet: no Copernicus Marine credentials were available when this was built. Every value below is `pending` until `canary-mhw headline --config configs/canary.yaml` writes it to `results/`. The pipeline has been run end to end on synthetic data only.
+
+| Region | Events per year, 1982-1991 | Events per year, 2012-2021 | Heatwave days per year, trend per decade (95% CI) | 2023 event: duration, rank by cumulative intensity |
+|---|---|---|---|---|
+| Canary box | pending | pending | pending | pending |
+| Canary Islands | pending | pending | pending | pending |
+| Coastal upwelling | pending | pending | pending | pending |
+
+| Model, Canary box | RMSE lead 1 d, heatwave / normal (degC) | RMSE lead 5 d, heatwave / normal | RMSE lead 10 d, heatwave / normal |
+|---|---|---|---|
+| Persistence | pending | pending | pending |
+| Damped persistence | pending | pending | pending |
+| Climatology | pending | pending | pending |
+| U-Net (3 seeds, mean ± std) | pending | pending | pending |
+| Aurora, LoRA fine-tune | pending (needs a 40 GB GPU) | pending | pending |
+
+Sources once produced: `results/mhw_decades.csv`, `results/mhw_trends.csv`, `results/event_2023.csv`, `results/forecast_skill.csv`, `results/forecast_regime_gap.csv` and `results/forecast_unet_seeds.csv`. Figures go to `docs/figures/` with `--figures-dir docs/figures`.
+
+## Quickstart on synthetic data
+
+No account is needed. These commands run the whole pipeline on a 24 x 24 synthetic field with the product's schema, in about a minute on a laptop CPU.
+
+```bash
+uv sync --all-extras
+uv run canary-mhw synthesize --config configs/smoke.yaml
+uv run canary-mhw prepare --config configs/smoke.yaml
+uv run canary-mhw headline --config configs/smoke.yaml
 ```
-@article{medina2025leveraging,
-  title={Leveraging an Atmospheric Foundational Model for Subregional Sea Surface Temperature Forecasting},
-  author={Medina, V{\'\i}ctor and Cuervo-Londo{\~n}o, Giovanny A and S{\'a}nchez, Javier},
-  journal={arXiv preprint arXiv:2510.25563},
-  year={2025}
-}
-```
-**Link to the paper:** http://arxiv.org/abs/2510.25563
 
-## Project Overview
+Outputs land in `outputs/smoke/`: event catalogues, decadal statistics, the event-year summary, forecast skill tables, the ACC comparison and four figures. The synthetic field has a trend and an injected 2023 warm anomaly, so the numbers show that each stage works and nothing about the ocean. `uv run canary-mhw --help` and `uv run canary-mhw <command> --help` list every option.
 
-This project explores the adaptation of the Aurora model, originally designed for atmospheric forecasting, for oceanographic data applications. The primary focus is on predicting sea surface temperature (thetao) in the region of the Canary Islands and the surrounding Atlantic Ocean.
+## Running on the real data
 
-This represents a novel approach to oceanographic forecasting, leveraging a state-of-the-art AI model and adapting it to the unique challenges of marine prediction.
+1. Create a free Copernicus Marine account, copy `.env.example` to `.env`, fill in both variables and export them (`set -a; source .env; set +a`).
+2. Check what will be fetched, then fetch it. The box is about 300 x 300 cells at 0.05 degrees; 1982-2025 is at most 5.8 GB as float32. One request per year, and years already on disk are skipped.
 
-## Repository Structure
+   ```bash
+   uv run canary-mhw download --config configs/canary.yaml --dry-run
+   uv run canary-mhw download --config configs/canary.yaml
+   ```
 
-```
-aiis-group-aurora_fine_tuning/
-├── README.md
-├── DatosCop.ipynb        # Data acquisition and processing notebook
-├── LICENSE.txt           # MIT License
-├── main.py               # Main execution script
-├── requirements.txt      # Project dependencies
-├── src/                  # Source code
-│   ├── data/             # Data processing modules
-│   ├── models/aurora/    # Aurora model implementation and adaptations
-│   ├── training/         # Training and inference scripts
-│   └── utils/            # Utility functions
-└── tests/                # Testing modules
+3. Build the stores and run the headline:
+
+   ```bash
+   uv run canary-mhw prepare --config configs/canary.yaml
+   uv run canary-mhw headline --config configs/canary.yaml --figures-dir docs/figures
+   ```
+
+My estimate for step 3 on a laptop CPU with two threads is under one hour (about 5 minutes to prepare, 5 for detection, 1 for trends, 40 for three U-Net seeds, a few for the baselines and figures). These are extrapolations from timed runs on a synthetic field with the real time axis and one ninth of the cells, and from a timed U-Net training step on the 60 x 60 forecast grid. They are not measurements on the real data.
+
+Aurora, on a GPU with at least 40 GB:
+
+```bash
+uv run canary-mhw detect --config configs/canary_aurora.yaml
+uv run canary-mhw forecast --config configs/canary_aurora.yaml
 ```
 
-## Data
+## How it differs from existing work
 
-The data used for this project is the `cmems_mod_glo_phy_my_0.083deg_P1D-m` dataset from the Copernicus Marine Service. It provides:
-- Daily sea surface temperature data (thetao)
-- A spatial resolution of 0.083 degrees
-- Geographic coverage of the Canary Islands and the surrounding Atlantic Ocean
-- A temporal range from January 1, 2014, to January 1, 2021
+Varela et al. (2024) studied how the Canary upwelling shaped SST during the 2023 North Atlantic marine heatwave, and Mills, Janeiro and Martins (2024) built a baseline SST climatology for the Canary Current upwelling system. This repository is a scripted record: one command regenerates the 1982-2025 event catalogue per sub-region, its decadal trends with uncertainty, and the 2023 ranking from a pinned dataset version. It also asks a forecasting question those studies do not: how much skill short-range forecasts lose on heatwave days. The detection method itself is the established Hobday et al. (2016) definition; I make no claim of a new method.
 
-## Methodology
+## Method
 
-### Data Processing
-The `DatosCop.ipynb` notebook manages the data pipeline. It uses the `copernicusmarine` Python API for downloading data, followed by preprocessing, normalization, and splitting into training, validation, and test sets.
+```mermaid
+flowchart LR
+    A[ESA SST CCI L4, 0.05 deg, daily] --> B[prepare: degC store, sea mask from product mask]
+    B --> C[area-mean series per region]
+    B --> D[every cell, in spatial blocks]
+    C --> E[Hobday climatology and threshold, 1982-2011]
+    D --> E
+    E --> F[event catalogue, decadal stats, Theil-Sen trends]
+    F --> G[2023 event: rank and extent]
+    B --> H[coarse 0.25 deg anomalies]
+    H --> I[persistence, damped persistence, climatology, U-Net, Aurora]
+    F --> J[heatwave or normal verification days]
+    I --> K[RMSE and anomaly ACC per lead, block bootstrap]
+    J --> K
+```
 
-### Model Architecture
+**Detection.** For each calendar day, the climatological mean and the 90th percentile pool all baseline values within an 11-day window, then both curves are smoothed with a 31-day circular moving average. An event is at least five consecutive days above the threshold; events separated by two days or fewer are joined. Per event I report start, end, peak, duration, maximum, mean and cumulative intensity relative to the climatological mean, onset and decline rates, and the Hobday et al. (2018) category. Leap days follow the reference implementation. One difference: windows never reach outside the baseline years. On a 20-year synthetic series this implementation matches the reference `marineHeatWaves` code to 1e-13 when the baseline covers the series.
 
-The Aurora model is a powerful deep learning architecture adapted here for oceanographic data. The model is a sophisticated transformer-based architecture with several key components:
+**Regions.** The full box (lon -20.97 to -5.975, lat 19.55 to 34.525), the Canary Islands (lon -18.5 to -13, lat 27.3 to 29.5) and a coastal upwelling band: sea cells within 100 km of the African continent between 21 and 33 N. The continent is the largest connected land component of the product mask, so the islands' own coasts are excluded.
 
-- **Core Architecture:**
-  - Encoder and decoder modules for processing inputs and generating predictions.
-  - FiLM (Feature-wise Linear Modulation) layers for conditional computation.
-  - Fourier feature encoding for handling spatial coordinates.
-  - Position encoding mechanisms to maintain spatial awareness.
-  - A Swin3D transformer architecture for integrated spatio-temporal processing.
-  - Perceiver modules for an efficient attention mechanism.
+**Trends.** Per decade (1982-1991 to 2012-2021, plus 2022-2025 labelled partial): event count, heatwave days, mean duration, mean and maximum intensity. Annual series get a Theil-Sen slope per decade with a 95% moving-block bootstrap interval (3-year blocks, 2,000 resamples). The number of years used is written next to each slope.
 
-- **Fine-Tuning Approach:**
-  - A **LoRA (Low-Rank Adaptation)** fine-tuning strategy was employed.
-  - This method allows for highly efficient parameter adjustment for domain adaptation.
-  - It preserves the core capabilities of the pre-trained model while adapting it to the new oceanographic data domain.
-  - This significantly reduces training time and computational requirements, enabling effective transfer learning.
+**Forecasts.** Anomalies against the baseline climatology on a 0.25 degree grid, splits by whole years (train 1982-2020, validation 2021, test 2022-2025), normalisation from training days only. Persistence repeats the last anomaly; damped persistence multiplies it by a per-cell, per-lead factor fitted on training windows; climatology forecasts zero anomaly; the U-Net maps the last three days to all ten leads at once. Scores are cosine-latitude weighted RMSE in degC and the uncentred anomaly correlation, computed separately on days that are and are not heatwave days of each region, with 95% moving-block bootstrap intervals over days (10-day blocks). The skill score is 1 minus the MSE ratio to persistence on the same days, and `forecast_regime_gap.csv` gives the heatwave-minus-normal RMSE difference with its interval as the effect size.
 
-This adaptation represents a novel application of advanced deep learning models to the field of oceanographic forecasting.
+**Aurora.** SST anomaly enters `microsoft-aurora` 2.0.1 as a new surface variable trained from scratch on top of the pretrained 0.25 degree backbone with LoRA, at a one-day step. The package requires an atmospheric input, so the adapter passes a zero field at one level. Checkpoint loading is strict; every key that differs between checkpoint and model must be explained or loading fails. Details are in [docs/decisions.md](docs/decisions.md).
 
-### Training & Evaluation
-The model was trained with tuned hyperparameters and evaluated using metrics that account for geographical considerations:
-- RMSE (Root Mean Squared Error) weighted by the cosine of latitude.
-- Bias assessment weighted by the cosine of latitude.
-- ACC (Anomaly Correlation Coefficient) weighted by the cosine of latitude.
+## Why the old numbers were dropped
 
-This latitude-weighted approach is crucial for an accurate evaluation across different geographic regions, correcting for the grid cell distortion that occurs at higher latitudes.
+An earlier version of this repository reported an RMSE of 0.119 K and an ACC of about 0.997 for Aurora on GLORYS12 temperature. I could not reproduce them: no code, configuration or results file produced them, there was no baseline, the split leaked across years, and the ACC removed one mean pooled over all days and cells. With that definition the seasonal cycle and the mean spatial gradient count as skill, so persistence scores close to 1 as well. `canary-mhw acc-demo` puts both definitions side by side for persistence on the same test days (`results/acc_definitions.csv`, pending on real data); on the synthetic smoke data the pooled value stays close to 1 at every lead while the anomaly value falls with lead. The paper the earlier version accompanied is Medina, Cuervo-Londoño and Sánchez (2025), arXiv:2510.25563; I cite it as motivation and do not repeat its numbers.
 
-## Getting Started
+## Limitations
 
-1.  Clone this repository.
-2.  Install the required dependencies:
-    ```bash
-    pip install -r requirements.txt
-    ```
-3.  Execute the `DatosCop.ipynb` notebook to acquire and process the data.
-    - This notebook handles the connection to the Copernicus Marine Service API.
-    - It processes and normalizes the sea surface temperature (thetao) data.
-    - It prepares the data splits for model training.
-4.  Run the training script with desired parameters:
-    ```bash
-    python -m src.training.train
-    ```
-5.  Evaluate the model's performance using the latitude-weighted metrics:
-    ```bash
-    python -m src.training.inference
-    ```
-The evaluation script, `inference.py`, utilizes visualization tools to compare model predictions against the ground truth, with all metrics properly weighted by the cosine of latitude to account for geographic distortion.
+- The analysis is a daily-mean SST at 20 cm depth from optimal interpolation of satellite data. Gap filling smooths short and small events, so counts of brief coastal events are likely low.
+- Event counts depend on the baseline. A 1982-2011 baseline under a warming trend turns much of the recent record into heatwave days; that is a property of the fixed-baseline definition, not a finding about variability.
+- The forecast grid is coarsened to 0.25 degrees, so the narrow upwelling front is blurred for the forecast task, while detection uses the native grid.
+- Heatwave days are defined on each region's area-mean series. A forecast can be verified on a heatwave day even if part of the region is not in a heatwave.
+- The sub-region bounds have been checked only against the synthetic land mask. `docs/figures/regions.png` from the first real run is the check against the product mask.
+- The Aurora adapter has only run as a tiny randomly initialised stand-in on CPU. The 24 h step and the zero atmospheric placeholder are outside the conditions it was pretrained on.
 
-## Results
+## Layout
 
-The fine-tuned Aurora model demonstrates strong performance in oceanographic prediction tasks:
+`src/canary_mhw/` holds the package: `download.py`, `synthetic.py` and `store.py` for data; `climatology.py`, `detection.py`, `catalogue.py` and `cells.py` for detection; `trends.py` and `case_study.py`; `forecast/` for baselines, U-Net, Aurora adapter and verification; `pipeline.py` and `cli.py` wire it together. `configs/` holds the real and smoke experiments. Tests run with `uv run pytest` in about ten seconds.
 
-- Successfully adapted a foundational climate model architecture for oceanographic variables.
-- Achieved a low Root Mean Squared Error (RMSE) of **0.119 K** and a high Anomaly Correlation Coefficient (ACC) of approximately **0.997**, indicating high accuracy and reliability.
-- Effectively reproduces large-scale SST structures, though challenges remain in capturing finer details in complex coastal regions.
-- Provides a solid foundation for future research in cross-domain model adaptation and shows significant potential for further development in marine forecasting applications.
+## Data attribution
 
-## License
+Generated using E.U. Copernicus Marine Service Information; https://doi.org/10.48670/moi-00169. Product: ESA SST CCI and C3S reprocessed sea surface temperature analyses (`SST_GLO_SST_L4_REP_OBSERVATIONS_010_024`), dataset `ESACCI-GLO-SST-L4-REP-OBS-SST`, version 202603, ESA SST CCI analysis v3.0 under CC BY 4.0. See [data/ATTRIBUTION.md](data/ATTRIBUTION.md). No observational data is stored in this repository.
 
-This project is licensed under the MIT License. Please see the [LICENSE.txt](LICENSE.txt) file for details.
+## References
 
-## Contributing
+- Hobday, A. J. et al. (2016). A hierarchical approach to defining marine heatwaves. Progress in Oceanography 141, 227-238. https://doi.org/10.1016/j.pocean.2015.12.014
+- Hobday, A. J. et al. (2018). Categorizing and naming marine heatwaves. Oceanography 31(2), 162-173. https://doi.org/10.5670/oceanog.2018.205
+- Embury, O. et al. (2024). Satellite-based time-series of sea-surface temperature since 1980 for climate applications. Scientific Data 11, 326. https://doi.org/10.1038/s41597-024-03147-w
+- Varela, R., deCastro, M., Costoya, X., Dias, J. M., Gómez-Gesteira, M. (2024). Influence of the Canary upwelling system on SST during the unprecedented 2023 North Atlantic marine heatwave. Science of the Total Environment 949, 175043. https://doi.org/10.1016/j.scitotenv.2024.175043
+- Mills, L., Janeiro, J., Martins, F. (2024). Baseline climatology of the Canary Current upwelling system and evolution of sea surface temperature. Remote Sensing 16(3), 504. https://doi.org/10.3390/rs16030504
+- Bodnar, C. et al. (2024). Aurora: A foundation model of the atmosphere. arXiv:2405.13063.
+- Rasp, S. et al. (2020). WeatherBench: A benchmark dataset for data-driven weather forecasting. arXiv:2002.00469.
+- Medina, V., Cuervo-Londoño, G. A., Sánchez, J. (2025). Leveraging an atmospheric foundational model for subregional sea surface temperature forecasting. arXiv:2510.25563.
 
-Contributions are welcome. If you would like to contribute, please follow these steps:
-1.  Fork the repository.
-2.  Create a new branch for your feature.
-3.  Commit your changes.
-4.  Submit a pull request.
+## Citation and licence
 
-## Contact
-
-For questions or suggestions, please feel free to reach out at:
-
-victormedina2157@gmail.com
+Cite this repository with [CITATION.cff](CITATION.cff). Code under the [MIT licence](LICENSE). The SST data keeps its own licence and attribution, above.
