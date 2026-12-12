@@ -82,7 +82,7 @@ Consequence. A rerun over a complete download makes no toolbox request and needs
 
 ## 11. Fixed 1982-2011 baseline (accepted by the author)
 
-Context. Hobday et al. (2016) recommend a fixed 30-year climatology. A shifting baseline, such as the most recent 30 years, removes part of the warming trend from the threshold, so the two choices answer different questions. The record here starts in 1982, so 1982-2011 is the only 30-year window that also leaves the most recent decade outside the baseline.
+Context. Hobday et al. (2016) recommend a fixed 30-year climatology. A shifting baseline, such as the most recent 30 years, removes part of the warming trend from the threshold, so the two choices answer different questions. The record starts in 1982, and 1982-2011 is its first 30-year window, so every later year is measured against the earliest climate in the record.
 
 Options. Fixed 1982-2011; a fixed later window such as 1991-2020; a moving or detrended baseline.
 
