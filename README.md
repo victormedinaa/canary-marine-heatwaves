@@ -122,7 +122,7 @@ An earlier version of this repository reported an RMSE of 0.119 K and an ACC of 
 
 ## Layout
 
-`src/canary_mhw/` holds the package: `download.py`, `synthetic.py` and `store.py` for data; `climatology.py`, `detection.py`, `catalogue.py` and `cells.py` for detection; `trends.py` and `case_study.py`; `forecast/` for baselines, U-Net, the experimental Aurora adapter and verification; `pipeline.py` and `cli.py` wire it together. `configs/` holds the real and smoke experiments. Tests run with `uv run pytest` in about ten seconds.
+`src/canary_mhw/` holds the package: `download.py`, `synthetic.py` and `store.py` for data; `climatology.py`, `detection.py`, `catalogue.py` and `cells.py` for detection; `trends.py` and `case_study.py`; `forecast/` for baselines, U-Net, the experimental Aurora adapter and verification; `pipeline.py` and `cli.py` wire it together. `configs/` holds the real and smoke experiments. Tests run with `uv run pytest` in under a minute on two CPU threads.
 
 ## Data attribution
 
