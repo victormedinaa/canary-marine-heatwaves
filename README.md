@@ -26,9 +26,10 @@ The real-data run has not been done yet: no Copernicus Marine credentials were a
 | Damped persistence | pending | pending | pending |
 | Climatology | pending | pending | pending |
 | U-Net (3 seeds, mean ± std) | pending | pending | pending |
-| Aurora, LoRA fine-tune | pending (needs a 40 GB GPU) | pending | pending |
 
 Sources once produced: `results/mhw_decades.csv`, `results/mhw_trends.csv`, `results/event_2023.csv`, `results/forecast_skill.csv`, `results/forecast_regime_gap.csv` and `results/forecast_unet_seeds.csv`. Figures go to `docs/figures/` with `--figures-dir docs/figures`.
+
+Aurora is not in these tables or in the headline figures. It is an experimental run with its own command, described below, and its scores are `pending`.
 
 ## Quickstart on synthetic data
 
@@ -62,12 +63,17 @@ Outputs land in `outputs/smoke/`: event catalogues, decadal statistics, the even
 
 My estimate for step 3 on a laptop CPU with two threads is under one hour (about 5 minutes to prepare, 5 for detection, 1 for trends, 40 for three U-Net seeds, a few for the baselines and figures). These are extrapolations from timed runs on a synthetic field with the real time axis and one ninth of the cells, and from a timed U-Net training step on the 60 x 60 forecast grid. They are not measurements on the real data.
 
-Aurora, on a GPU with at least 40 GB:
+## Experimental: Aurora
+
+Aurora is kept as an experiment outside the headline. `canary-mhw headline` and `canary-mhw forecast` refuse a config that lists it. The adapter starts from the 0.25 degree pretrained checkpoint of an atmospheric model and feeds it a zero atmospheric placeholder field because the package requires one. SST anomaly is a new variable whose embedding and head train from scratch. Its scores therefore say little about what a foundation model can do for SST and are not compared with the baselines in the headline.
+
+On a GPU with at least 40 GB, after `prepare`:
 
 ```bash
-uv run canary-mhw detect --config configs/canary_aurora.yaml
-uv run canary-mhw forecast --config configs/canary_aurora.yaml
+uv run canary-mhw aurora-experiment --config configs/canary_aurora.yaml --figures-dir docs/figures
 ```
+
+It writes `results/aurora/forecast_skill.csv` with rows named `aurora_experimental` next to persistence, and `docs/figures/skill_vs_lead_aurora_experimental.png`, titled as experimental. Scores: `pending`. The smoke version, `uv run canary-mhw aurora-experiment --config configs/smoke_aurora.yaml`, trains a tiny randomly initialised stand-in on CPU to check the code path only.
 
 ## How it differs from existing work
 
@@ -85,7 +91,7 @@ flowchart LR
     E --> F[event catalogue, decadal stats, Theil-Sen trends]
     F --> G[2023 event: rank and extent]
     B --> H[coarse 0.25 deg anomalies]
-    H --> I[persistence, damped persistence, climatology, U-Net, Aurora]
+    H --> I[persistence, damped persistence, climatology, U-Net]
     F --> J[heatwave or normal verification days]
     I --> K[RMSE and anomaly ACC per lead, block bootstrap]
     J --> K
@@ -99,7 +105,7 @@ flowchart LR
 
 **Forecasts.** Anomalies against the baseline climatology on a 0.25 degree grid, splits by whole years (train 1982-2020, validation 2021, test 2022-2025), normalisation from training days only. Persistence repeats the last anomaly; damped persistence multiplies it by a per-cell, per-lead factor fitted on training windows; climatology forecasts zero anomaly; the U-Net maps the last three days to all ten leads at once. Scores are cosine-latitude weighted RMSE in degC and the uncentred anomaly correlation, computed separately on days that are and are not heatwave days of each region, with 95% moving-block bootstrap intervals over days (10-day blocks). The skill score is 1 minus the MSE ratio to persistence on the same days, and `forecast_regime_gap.csv` gives the heatwave-minus-normal RMSE difference with its interval as the effect size.
 
-**Aurora.** SST anomaly enters `microsoft-aurora` 2.0.1 as a new surface variable trained from scratch on top of the pretrained 0.25 degree backbone with LoRA, at a one-day step. The package requires an atmospheric input, so the adapter passes a zero field at one level. Checkpoint loading is strict; every key that differs between checkpoint and model must be explained or loading fails. Details are in [docs/decisions.md](docs/decisions.md).
+**Aurora (experimental, not in the headline).** SST anomaly enters `microsoft-aurora` 2.0.1 as a new surface variable trained from scratch on top of the pretrained 0.25 degree backbone with LoRA, at a one-day step. The package requires an atmospheric input, so the adapter passes a zero placeholder field at one level. Checkpoint loading is strict; every key that differs between checkpoint and model must be explained or loading fails. Details are in [docs/decisions.md](docs/decisions.md).
 
 ## Why the old numbers were dropped
 
@@ -112,11 +118,11 @@ An earlier version of this repository reported an RMSE of 0.119 K and an ACC of 
 - The forecast grid is coarsened to 0.25 degrees, so the narrow upwelling front is blurred for the forecast task, while detection uses the native grid.
 - Heatwave days are defined on each region's area-mean series. A forecast can be verified on a heatwave day even if part of the region is not in a heatwave.
 - The sub-region bounds have been checked only against the synthetic land mask. `docs/figures/regions.png` from the first real run is the check against the product mask.
-- The Aurora adapter has only run as a tiny randomly initialised stand-in on CPU. The 24 h step and the zero atmospheric placeholder are outside the conditions it was pretrained on.
+- Aurora is experimental and outside the headline. The adapter has only run as a tiny randomly initialised stand-in on CPU. The 24 h step, the zero atmospheric placeholder input and an SST variable absent from the 0.25 degree pretrained checkpoint are all outside the conditions it was pretrained on.
 
 ## Layout
 
-`src/canary_mhw/` holds the package: `download.py`, `synthetic.py` and `store.py` for data; `climatology.py`, `detection.py`, `catalogue.py` and `cells.py` for detection; `trends.py` and `case_study.py`; `forecast/` for baselines, U-Net, Aurora adapter and verification; `pipeline.py` and `cli.py` wire it together. `configs/` holds the real and smoke experiments. Tests run with `uv run pytest` in about ten seconds.
+`src/canary_mhw/` holds the package: `download.py`, `synthetic.py` and `store.py` for data; `climatology.py`, `detection.py`, `catalogue.py` and `cells.py` for detection; `trends.py` and `case_study.py`; `forecast/` for baselines, U-Net, the experimental Aurora adapter and verification; `pipeline.py` and `cli.py` wire it together. `configs/` holds the real and smoke experiments. Tests run with `uv run pytest` in about ten seconds.
 
 ## Data attribution
 

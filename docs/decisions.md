@@ -58,7 +58,7 @@ Context. `microsoft-aurora==2.0.1` is the latest release on PyPI. Its source con
 
 Choice. Pin 2.0.1 as an optional extra. Start from the 0.25 degree pretrained checkpoint (`aurora-0.25-pretrained.ckpt`, Hugging Face revision `0be7e57c685dac86b78c4a19a3ab149d13c6a3dd`). Add `sst_anomaly` as a surface variable whose embedding and head train from scratch, feed a zero `t` field at one level as the required atmospheric input, set the step to one day, and train LoRA plus the new variable's weights. Checkpoint loading is strict after an explicit merge that drops only weights of unused variables and allows only the new variable and LoRA to stay initialised.
 
-Consequence. The smoke config trains a tiny randomly initialised stand-in on CPU. The pretrained fine-tune needs a GPU with 40 GB or more and has not been run; its scores are `pending`.
+Consequence. The smoke config trains a tiny randomly initialised stand-in on CPU. The pretrained fine-tune needs a GPU with 40 GB or more and has not been run; its scores are `pending`. Because of the zero atmospheric placeholder and the new SST variable, the author decided to treat Aurora as experimental: it runs only through `canary-mhw aurora-experiment`, its rows are named `aurora_experimental`, and the headline command, tables and figures exclude it.
 
 ## 9. Analysis stores in zarr v3 with an explicit codec
 
