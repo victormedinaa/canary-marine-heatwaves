@@ -1,0 +1,61 @@
+# Design decisions
+
+Each entry: context, options, choice, consequence. Facts about external products were read on 2026-12-12 from the sources named.
+
+## 1. SST product: ESA SST CCI analysis through Copernicus Marine
+
+Context. The earlier version used GLORYS12 `thetao`, a model reanalysis, from 2014. A marine-heatwave record needs a satellite product that starts in 1982 so a 30-year baseline fits.
+
+Options. `SST_GLO_SST_L4_REP_OBSERVATIONS_010_024` (global, two datasets) and `SST_ATL_SST_L4_REP_OBSERVATIONS_010_026` (European shelf and Iberia-Biscay-Ireland, 1 Jan 1982 to 4 Nov 2025, west edge -20.97).
+
+Choice. Dataset `ESACCI-GLO-SST-L4-REP-OBS-SST`, version `202603`, of the global product (DOI 10.48670/moi-00169). The `copernicusmarine describe` response lists variables `analysed_sst` (kelvin), `analysed_sst_uncertainty`, `mask` and `sea_ice_fraction`; coordinates `time`, `latitude`, `longitude`; 0.05 degree spacing; coverage 1980-01-01 to 2026-11-27. The Product User Manual (issue 7.0, Nov 2026) states the analysis is the daily average SST at 20 cm depth from the OSTIA system run on reprocessed (A)ATSR and AVHRR data, with a 1980-2021 climate data record extended about one month behind real time. The sibling dataset `C3S-GLO-SST-L4-REP-OBS-SST` covers 1982-2024 and would not reach 2025. The Atlantic product stops in November 2025 and was not checked for its southern Canary coverage in detail.
+
+Consequence. The baseline 1982-2011 and the whole 1982-2025 record come from one consistent analysis. The variable is a 20 cm depth estimate, not a skin or foundation SST, and the README says so.
+
+## 2. Access, credentials and size
+
+Context. The toolbox `copernicusmarine==2.5.2` (latest on PyPI on 2026-12-12) reads credentials from `COPERNICUSMARINE_SERVICE_USERNAME` and `COPERNICUSMARINE_SERVICE_PASSWORD`.
+
+Choice. The downloader passes those two variables explicitly to `copernicusmarine.subset` and fails with exit status 2 naming them when they are missing. It issues one request per calendar year (Zarr output, `coordinates_selection_method="inside"`) and one single-day request for `mask`, skips years already on disk and records SHA-256 checksums and the dataset version in `download_manifest.json`.
+
+Size. The box is about 300 x 300 cells; 16,071 days from 1982 to 2025 give at most 5.8 GB as float32. No credentials were available while building this, so no `dry_run` response was recorded; the first real run should start with `canary-mhw download --config configs/canary.yaml --dry-run`.
+
+## 3. Licence and redistribution
+
+Context. The Copernicus Marine licence (section 2.2(c)) allows redistribution of products in their original form and (2.2(b)) derived products, with the attribution of section 2.4. The ESA SST CCI files declare CC BY 4.0 and ask for the dataset paper to be cited.
+
+Choice. I commit no real data. The default sample is a synthetic generator with the product schema. Results files carry the attribution as header comments; `data/ATTRIBUTION.md` holds the full text.
+
+Consequence. A stranger needs an account to reproduce real numbers, but nothing in the repository depends on the licence interpretation of a committed sample.
+
+## 4. Heatwave definition and the reference implementation
+
+Context. Hobday et al. (2016) specify an 11-day window, a 90th percentile threshold, a 30-year baseline, at least 5 days, and joining across gaps of two days or less; for smoothing they suggest a 30-day moving window. The reference implementation `marineHeatWaves` (E. C. J. Oliver) uses a 31-day centred average and is licensed GPL-3.0.
+
+Choice. An independent, vectorised implementation under MIT. It follows the reference conventions for leap days (29 February gets the mean of its neighbours), the 31-day circular smoothing of both mean and threshold, onset and decline rates, and the Hobday et al. (2018) categories. One deliberate difference: windows are clipped to the baseline years, so the five days at each end of the baseline never borrow later values. The GPL code is used only as a cross-check outside the repository: on a 20-year synthetic series with the baseline covering the whole series, thresholds, events, intensities, rates and categories agree to 1e-13.
+
+## 5. Sub-regions
+
+Choice. `canary_box` is the full box (lon -20.97 to -5.975, lat 19.55 to 34.525). `canary_islands` is lon -18.5 to -13.0, lat 27.3 to 29.5. `upwelling` is every sea cell within 100 km of the largest connected land component (the African continent) between 21 and 33 N, so island coasts do not count.
+
+Consequence. The band follows the coast of the product's own land mask. Its fit has been checked only on the synthetic land mask; `canary-mhw figures` draws `regions.png` so the bounds can be checked against the real mask after the first download.
+
+## 6. Forecast set-up
+
+Choice. Anomalies against the 1982-2011 Hobday climatological mean on a grid coarsened by 5 (0.25 degrees). Whole-year splits: train 1982-2020, validation 2021, test 2022-2025. The U-Net predicts all ten leads at once from the last three days plus a sea mask and the seasonal phase; training stops after two epochs without validation improvement. Verification days are heatwave days when the region's area-mean series is in an event on that day. Intervals are moving-block bootstraps over verification days with 10-day blocks and 1,000 resamples. Trends use Theil-Sen slopes with 3-year blocks and 2,000 resamples.
+
+Consequence. The anomaly climatology uses train years only, and the normalisation scale is computed on training days only.
+
+## 7. ACC definitions
+
+Context. The earlier README reported ACC 0.997, computed after removing one mean pooled over all days and cells.
+
+Choice. `acc-demo` scores absolute-SST persistence with that pooled-mean definition and with the anomaly ACC against the baseline climatology, on the same test days, and writes both to `acc_definitions.csv`.
+
+## 8. Aurora adapter
+
+Context. `microsoft-aurora==2.0.1` is the latest release on PyPI. Its source contains `AuroraV1p5` (Aurora 1.5), LoRA (`use_lora`, `lora_mode`), a `timestep` argument, and `surf_stats` to set the normalisation of new surface variables. The model asserts at least one atmospheric variable and at least two latent levels.
+
+Choice. Pin 2.0.1 as an optional extra. Start from the 0.25 degree pretrained checkpoint (`aurora-0.25-pretrained.ckpt`, Hugging Face revision `0be7e57c685dac86b78c4a19a3ab149d13c6a3dd`). Add `sst_anomaly` as a surface variable whose embedding and head train from scratch, feed a zero `t` field at one level as the required atmospheric input, set the step to one day, and train LoRA plus the new variable's weights. Checkpoint loading is strict after an explicit merge that drops only weights of unused variables and allows only the new variable and LoRA to stay initialised.
+
+Consequence. The smoke config trains a tiny randomly initialised stand-in on CPU. The pretrained fine-tune needs a GPU with 40 GB or more and has not been run; its scores are `pending`.
