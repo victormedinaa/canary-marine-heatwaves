@@ -103,7 +103,7 @@ flowchart LR
 
 ## Why the old numbers were dropped
 
-An earlier version of this repository reported an RMSE of 0.119 K and an ACC of about 0.997 for Aurora on GLORYS12 temperature. I could not reproduce them: no code, configuration or results file produced them, there was no baseline, the split leaked across years, and the ACC removed one mean pooled over all days and cells. With that definition the seasonal cycle and the mean spatial gradient count as skill, so persistence scores close to 1 as well. `canary-mhw acc-demo` puts both definitions side by side for persistence on the same test days (`results/acc_definitions.csv`, pending on real data); on the synthetic smoke data the pooled value stays close to 1 at every lead while the anomaly value falls with lead. The paper the earlier version accompanied is Medina, Cuervo-Londoño and Sánchez (2025), arXiv:2510.25563; I cite it as motivation and do not repeat its numbers.
+An earlier version of this repository reported an RMSE of 0.119 K and an ACC of about 0.997 for Aurora on GLORYS12 temperature. I could not reproduce them: no code, configuration or results file produced them, there was no baseline, the split leaked across years, and the ACC removed one mean pooled over all days and cells. With that definition the seasonal cycle and the mean spatial gradient count as skill, so persistence scores close to 1 as well. `canary-mhw acc-demo` puts both definitions side by side for persistence on the same test days (`results/acc_definitions.csv`, pending on real data); on the synthetic smoke data the pooled value stays close to 1 at every lead while the anomaly value falls with lead.
 
 ## Limitations
 
@@ -131,7 +131,6 @@ Generated using E.U. Copernicus Marine Service Information; https://doi.org/10.4
 - Mills, L., Janeiro, J., Martins, F. (2024). Baseline climatology of the Canary Current upwelling system and evolution of sea surface temperature. Remote Sensing 16(3), 504. https://doi.org/10.3390/rs16030504
 - Bodnar, C. et al. (2024). Aurora: A foundation model of the atmosphere. arXiv:2405.13063.
 - Rasp, S. et al. (2020). WeatherBench: A benchmark dataset for data-driven weather forecasting. arXiv:2002.00469.
-- Medina, V., Cuervo-Londoño, G. A., Sánchez, J. (2025). Leveraging an atmospheric foundational model for subregional sea surface temperature forecasting. arXiv:2510.25563.
 
 ## Citation and licence
 
