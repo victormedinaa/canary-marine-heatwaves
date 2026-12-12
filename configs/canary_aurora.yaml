@@ -59,6 +59,6 @@ forecast:
     batch_size: 32
     learning_rate: 0.001
     patience_epochs: 2
-    seeds: [0]
+    seeds: [0, 1, 2]
   seed: 0
 output_dir: results/aurora
