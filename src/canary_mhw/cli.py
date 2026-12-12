@@ -39,16 +39,19 @@ def _download(config: ExperimentConfig, args: argparse.Namespace) -> None:
         estimated_bytes(config.data) / GIGABYTE,
     )
     responses = run_requests(
-        requests, copernicusmarine.subset, credentials_from_os(), dry_run=args.dry_run
+        requests, copernicusmarine.subset, credentials_from_os, dry_run=args.dry_run
     )
+    manifest = config.data.raw_dir / "download_manifest.json"
+    if not responses and manifest.exists():
+        logger.info("every store is complete; %s left unchanged", manifest)
+        return
     if args.dry_run:
         for response in responses:
             logger.info("dry run: %s", response)
         return
     record = download_record(config.data, requests)
-    path = config.data.raw_dir / "download_manifest.json"
-    path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
-    logger.info("wrote %s", path)
+    manifest.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    logger.info("wrote %s", manifest)
 
 
 def _synthesize(config: ExperimentConfig, args: argparse.Namespace) -> None:
