@@ -1,4 +1,7 @@
-"""Adapter that fine-tunes Aurora (Bodnar et al., 2024) on daily SST anomalies.
+"""Experimental adapter that fine-tunes Aurora (Bodnar et al., 2024) on daily SST anomalies.
+
+It is not part of the headline: it runs only through ``canary-mhw
+aurora-experiment`` and its rows are labelled ``aurora_experimental``.
 
 Design, checked against the ``microsoft-aurora==2.0.1`` source:
 
@@ -30,7 +33,7 @@ import numpy.typing as npt
 import pandas as pd
 import torch
 
-from canary_mhw.config import AuroraConfig
+from canary_mhw.config import EXPERIMENTAL_SUFFIX, AuroraConfig
 from canary_mhw.forecast.data import IndexArray, gather_windows
 
 logger = logging.getLogger(__name__)
@@ -222,7 +225,7 @@ class AuroraForecaster:
     sea: npt.NDArray[np.bool_]
     max_lead: int
     device: torch.device
-    name: str = "aurora"
+    name: str = f"aurora{EXPERIMENTAL_SUFFIX}"
 
     def predict(self, history: FloatArray, init_dates: pd.DatetimeIndex) -> FloatArray:
         """Forecast of shape ``(batch, max_lead, lat, lon)``, zero on land."""
