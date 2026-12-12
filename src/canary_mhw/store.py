@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import xarray as xr
+from zarr.codecs import BloscCodec
 
 from canary_mhw.config import DataConfig
 from canary_mhw.rawfiles import LAND_FLAG, WATER_FLAG, open_raw_mask, open_raw_sst
@@ -22,6 +23,8 @@ logger = logging.getLogger(__name__)
 
 KELVIN_OFFSET = 273.15
 MIN_SEA_FRACTION = 0.5
+STORE_ZARR_FORMAT = 3
+STORE_COMPRESSOR = BloscCodec(cname="zstd", clevel=5, shuffle="shuffle")
 
 
 def sea_mask(flags: xr.DataArray, sst: xr.DataArray) -> xr.DataArray:
@@ -57,10 +60,24 @@ def prepare_stores(data: DataConfig, coarsen: int) -> None:
     logger.info("sea cells: %d of %d", int(sea.sum()), sea.size)
     chunks = {"time": -1, "latitude": data.spatial_chunk, "longitude": data.spatial_chunk}
     native = xr.Dataset({"sst": sst.where(sea), "sea": sea}).chunk(chunks)
-    native.to_zarr(data.store, mode="w", consolidated=False)
+    write_store(native, data.store)
     coarse = coarsen_sst(xr.open_zarr(data.store, consolidated=False)["sst"], sea, coarsen)
-    coarse.chunk({"time": -1}).to_zarr(data.coarse_store, mode="w", consolidated=False)
+    write_store(coarse.chunk({"time": -1}), data.coarse_store)
     logger.info("wrote %s and %s", data.store, data.coarse_store)
+
+
+def write_store(dataset: xr.Dataset, path: Path) -> None:
+    """Write ``dataset`` as a zarr v3 store with one explicit Blosc codec per variable.
+
+    Variables opened from the toolbox's zarr v2 files carry a numcodecs
+    ``Blosc`` compressor and v2 chunk sizes in their encoding, coordinates
+    included. zarr 3 rejects a numcodecs codec in a v3 array, so the inherited
+    encoding is dropped and every variable gets the zarr 3 ``BloscCodec``.
+    """
+    encoding = {name: {"compressors": (STORE_COMPRESSOR,)} for name in dataset.variables}
+    dataset.drop_encoding().to_zarr(
+        path, mode="w", consolidated=False, zarr_format=STORE_ZARR_FORMAT, encoding=encoding
+    )
 
 
 def open_store(path: Path) -> xr.Dataset:
