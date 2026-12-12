@@ -18,7 +18,7 @@ from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 
-from canary_mhw.config import ExperimentConfig
+from canary_mhw.config import EXPERIMENTAL_SUFFIX, ExperimentConfig
 from canary_mhw.pipeline import output_path, read_result
 from canary_mhw.regions import region_masks
 from canary_mhw.store import grid_of, open_store
@@ -32,6 +32,9 @@ SEQUENTIAL = LinearSegmentedColormap.from_list(
     "single_hue_blue", ["#cce3fd", "#84b9f3", "#338ced", "#2370cd", "#0f4a96", "#0e3d7e"]
 )
 DPI = 150
+SKILL_TITLE = (
+    "Test-year RMSE by lead: heatwave days (solid), normal days (dashed), 95% block-bootstrap bands"
+)
 
 
 def _style() -> None:
@@ -208,9 +211,7 @@ def _skill_panel(ax: Axes, skill: pd.DataFrame, models: list[str]) -> None:
             )
 
 
-def skill_figure(config: ExperimentConfig, directory: Path) -> Path:
-    """RMSE against lead per model and region; solid on heatwave days, dashed on normal days."""
-    skill = read_result(config, "forecast_skill.csv")
+def _skill_figure(skill: pd.DataFrame, title: str, directory: Path, name: str) -> Path:
     regions = list(dict.fromkeys(skill["region"]))
     models = list(dict.fromkeys(skill["model"]))
     figure, axes = plt.subplots(
@@ -221,14 +222,37 @@ def skill_figure(config: ExperimentConfig, directory: Path) -> Path:
         ax.set(title=region, xlabel="lead (days)")
     axes[0][0].set_ylabel("RMSE of SST anomaly (degC)")
     axes[0][-1].legend(frameon=False, fontsize=7, loc="upper left", bbox_to_anchor=(1.0, 1.0))
-    figure.suptitle(
-        "Test-year RMSE by lead: heatwave days (solid), normal days (dashed), "
-        "95% block-bootstrap bands",
-        x=0.01,
-        y=1.04,
-        ha="left",
+    figure.suptitle(title, x=0.01, y=0.98, ha="left", va="bottom")
+    return _save(figure, directory, name)
+
+
+def _is_experimental(skill: pd.DataFrame) -> pd.Series:
+    return skill["model"].str.endswith(EXPERIMENTAL_SUFFIX)
+
+
+def skill_figure(config: ExperimentConfig, directory: Path) -> Path:
+    """RMSE against lead per headline model and region; experimental models are left out."""
+    skill = read_result(config, "forecast_skill.csv")
+    return _skill_figure(
+        skill[~_is_experimental(skill)], SKILL_TITLE, directory, "skill_vs_lead.png"
     )
-    return _save(figure, directory, "skill_vs_lead.png")
+
+
+def experimental_skill_figure(config: ExperimentConfig, directory: Path) -> Path:
+    """RMSE against lead including the experimental Aurora rows, titled as experimental.
+
+    Raises
+    ------
+    ValueError
+        If the skill table holds no experimental rows.
+    """
+    skill = read_result(config, "forecast_skill.csv")
+    if not _is_experimental(skill).any():
+        raise ValueError("forecast_skill.csv has no experimental rows; run aurora-experiment")
+    title = f"Experimental, not part of the headline: {config.forecast.aurora.description}.\n"
+    return _skill_figure(
+        skill, title + SKILL_TITLE, directory, f"skill_vs_lead_aurora{EXPERIMENTAL_SUFFIX}.png"
+    )
 
 
 def run_figures(config: ExperimentConfig, directory: Path) -> list[Path]:

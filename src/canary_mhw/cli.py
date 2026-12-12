@@ -87,14 +87,48 @@ def _figures(config: ExperimentConfig, args: argparse.Namespace) -> None:
 
 
 HEADLINE = ("detect", "trends", "case-study", "forecast", "acc-demo")
+AURORA_EXPERIMENT = ("detect", "forecast")
+AURORA = "aurora"
 
 
-def _headline(config: ExperimentConfig, args: argparse.Namespace) -> None:
-    for name in HEADLINE:
+class ScopeError(ValueError):
+    """The config lists models that the requested command does not run."""
+
+
+def _require_headline_models(config: ExperimentConfig) -> None:
+    experimental = config.forecast.experimental_models
+    if experimental:
+        raise ScopeError(
+            f"{config.name} lists experimental models {list(experimental)}, which the "
+            "headline excludes; run `canary-mhw aurora-experiment` with this config instead"
+        )
+
+
+def _run_stages(names: Sequence[str], config: ExperimentConfig, args: argparse.Namespace) -> None:
+    for name in names:
         started = time.perf_counter()
         _stage(name)(config, args)
         logger.info("stage %s finished in %.1f s", name, time.perf_counter() - started)
+
+
+def _headline_forecast(config: ExperimentConfig, args: argparse.Namespace) -> None:
+    _require_headline_models(config)
+    _stage("forecast")(config, args)
+
+
+def _headline(config: ExperimentConfig, args: argparse.Namespace) -> None:
+    _require_headline_models(config)
+    _run_stages(HEADLINE, config, args)
     _figures(config, args)
+
+
+def _aurora_experiment(config: ExperimentConfig, args: argparse.Namespace) -> None:
+    from canary_mhw.figures import experimental_skill_figure  # noqa: PLC0415
+
+    if AURORA not in config.forecast.models:
+        raise ScopeError(f"{config.name} does not list '{AURORA}' under forecast.models")
+    _run_stages(AURORA_EXPERIMENT, config, args)
+    experimental_skill_figure(config, args.figures_dir or config.output_dir / "figures")
 
 
 COMMANDS: dict[str, tuple[Callable[[ExperimentConfig, argparse.Namespace], None], str]] = {
@@ -104,10 +138,21 @@ COMMANDS: dict[str, tuple[Callable[[ExperimentConfig, argparse.Namespace], None]
     "detect": (_stage("detect"), "Region catalogues and per-cell heatwave summaries."),
     "trends": (_stage("trends"), "Per-decade statistics and Theil-Sen trends."),
     "case-study": (_stage("case-study"), "Summary of the event-year heatwave per region."),
-    "forecast": (_stage("forecast"), "Train and score forecasts on heatwave and normal days."),
+    "forecast": (
+        _headline_forecast,
+        "Train and score the headline forecasts on heatwave and normal days.",
+    ),
     "acc-demo": (_stage("acc-demo"), "Persistence under the pooled-mean and anomaly ACC."),
     "figures": (_figures, "Draw the headline figures from the result files."),
-    "headline": (_headline, "Run detect, trends, case-study, forecast, acc-demo, figures."),
+    "headline": (
+        _headline,
+        "Run detect, trends, case-study, forecast, acc-demo, figures; Aurora excluded.",
+    ),
+    "aurora-experiment": (
+        _aurora_experiment,
+        "Experimental, not in the headline: detect, then fine-tune and score Aurora from the "
+        "0.25 degree pretrained checkpoint with a zero atmospheric placeholder input.",
+    ),
 }
 
 
@@ -135,7 +180,7 @@ def build_parser() -> argparse.ArgumentParser:
                 action="store_true",
                 help="ask the toolbox what each request would download, without downloading",
             )
-        if name in {"figures", "headline"}:
+        if name in {"figures", "headline", "aurora-experiment"}:
             command.add_argument(
                 "--figures-dir",
                 type=Path,
@@ -146,7 +191,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run one command; missing inputs and credentials exit with status 2."""
+    """Run one command; missing inputs, credentials and out-of-scope configs exit with status 2."""
     from canary_mhw.download import MissingCredentialsError  # noqa: PLC0415
 
     args = build_parser().parse_args(argv)
@@ -156,7 +201,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         config = load_config(args.config)
         COMMANDS[args.command][0](config, args)
-    except (FileNotFoundError, MissingCredentialsError) as error:
+    except (FileNotFoundError, MissingCredentialsError, ScopeError) as error:
         logger.error("%s", error)
         return MISSING_INPUT_EXIT
     return 0

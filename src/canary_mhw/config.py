@@ -9,6 +9,9 @@ from typing import Annotated, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+EXPERIMENTAL_MODELS = frozenset({"aurora"})
+EXPERIMENTAL_SUFFIX = "_experimental"
+
 
 class FrozenModel(BaseModel):
     """Base for immutable configuration sections that reject unknown keys."""
@@ -185,6 +188,16 @@ class AuroraConfig(FrozenModel):
     learning_rate: float = Field(default=3e-4, gt=0)
     device: Literal["cpu", "cuda"] = "cpu"
 
+    @property
+    def description(self) -> str:
+        """One line naming the weights and the placeholder input, for figure titles."""
+        weights = (
+            "fine-tuned from the 0.25 degree pretrained checkpoint"
+            if self.size == "pretrained"
+            else "tiny randomly initialised stand-in"
+        )
+        return f"Aurora {weights}, zero atmospheric placeholder input"
+
 
 class ForecastConfig(FrozenModel):
     """Anomaly forecasts at leads 1..``max_lead_days`` on a coarsened grid."""
@@ -206,6 +219,11 @@ class ForecastConfig(FrozenModel):
     unet: UNetConfig = UNetConfig()
     aurora: AuroraConfig = AuroraConfig()
     seed: int = 0
+
+    @property
+    def experimental_models(self) -> tuple[str, ...]:
+        """Configured models that are excluded from the headline."""
+        return tuple(m for m in self.models if m in EXPERIMENTAL_MODELS)
 
 
 class ExperimentConfig(FrozenModel):
