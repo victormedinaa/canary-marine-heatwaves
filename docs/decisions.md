@@ -79,3 +79,33 @@ Options. A completion record in the manifest written after each file; a check of
 Choice. A store is complete when it opens, holds the requested variable, and its time axis has exactly one entry per requested day (365 or 366 for a year, one for the mask). Only metadata and coordinates are read. The check works on stores downloaded before this change, which a manifest record would not. The toolbox writes into `raw_dir/.partial/`; the store moves to its final path only after it passes the check, and an incomplete store at the final path is removed and replaced. Credentials are read only when a request is needed, and the manifest is left untouched when nothing was fetched.
 
 Consequence. A rerun over a complete download makes no toolbox request and needs no credentials. The check does not read chunk data, so a store with deleted chunk files but intact metadata would pass; the toolbox output can no longer end up in that state through an interrupted write, because of the staging move.
+
+## 11. Fixed 1982-2011 baseline (accepted by the author)
+
+Context. Hobday et al. (2016) recommend a fixed 30-year climatology. A shifting baseline, such as the most recent 30 years, removes part of the warming trend from the threshold, so the two choices answer different questions. The record here starts in 1982, so 1982-2011 is the only 30-year window that also leaves the most recent decade outside the baseline.
+
+Options. Fixed 1982-2011; a fixed later window such as 1991-2020; a moving or detrended baseline.
+
+Choice. Fixed 1982-2011 for detection and for the forecast anomaly climatology, configurable under `detection.baseline`. Windows are clipped to the baseline years (decision 4).
+
+Consequence. Under the warming trend, much of the recent record counts as heatwave days. Counts and trends describe change against the early record, not variability about the current mean, and the README says so under Limitations. A different baseline changes event counts and needs a rerun of `detect` and every later stage.
+
+## 12. A 100 km coastal band for the upwelling (accepted by the author)
+
+Context. The upwelling sub-region needs a reproducible edge along the African coast. The upwelling front moves with season and latitude, and the product gives no upwelling mask.
+
+Options. A fixed lon/lat box; a distance band from the coast of the product's land mask; a dynamic mask from cold coastal SST anomalies.
+
+Choice. Sea cells within 100 km of the largest connected land component (the African continent) between 21 and 33 N, set by `width_km`, `lat_min` and `lat_max` of the `coastal_band` region.
+
+Consequence. The band is fixed in time and follows the product's own coastline, so island coasts never enter it. It includes offshore water when the upwelling is narrow and misses filaments that reach beyond 100 km. The fit is checked against the real mask in `regions.png` after the first real run.
+
+## 13. Heatwave days from each region's area-mean series (accepted by the author)
+
+Context. The forecast verification splits days into heatwave and normal days. The state can come from the area-mean SST series of a region or from the share of its cells that are in an event.
+
+Options. The area-mean series of each region; a cell-fraction threshold such as at least half the sea cells in an event; per-cell scoring by each cell's own state.
+
+Choice. A verification day is a heatwave day for a region when that region's area-mean series is in a Hobday event on that day, the same series as its event catalogue.
+
+Consequence. The regime split and the catalogue agree by construction, and no extra threshold is needed. A heatwave day can include cells that are not in a heatwave, and a localised event that leaves the area mean below threshold counts as a normal day. The README states this under Limitations.
