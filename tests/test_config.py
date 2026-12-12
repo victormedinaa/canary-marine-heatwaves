@@ -12,7 +12,7 @@ from .conftest import CONFIG_DIR
 
 
 @pytest.mark.parametrize(
-    "name", ["smoke.yaml", "canary.yaml"]
+    "name", ["smoke.yaml", "smoke_aurora.yaml", "canary.yaml", "canary_aurora.yaml"]
 )
 def test_shipped_configs_validate(name: str) -> None:
     load_config(CONFIG_DIR / name)

@@ -1,0 +1,64 @@
+name: canary_aurora
+source: copernicus
+data:
+  bbox: {lon_min: -20.97, lon_max: -5.975, lat_min: 19.55, lat_max: 34.525}
+  period: {first: 1982, last: 2025}
+  raw_dir: data/raw/canary
+  store: data/processed/canary/sst.zarr
+  coarse_store: data/processed/canary/sst_coarse.zarr
+  spatial_chunk: 50
+regions:
+  - kind: box
+    name: canary_box
+    bbox: {lon_min: -20.97, lon_max: -5.975, lat_min: 19.55, lat_max: 34.525}
+  - kind: box
+    name: canary_islands
+    bbox: {lon_min: -18.5, lon_max: -13.0, lat_min: 27.3, lat_max: 29.5}
+  - kind: coastal_band
+    name: upwelling
+    width_km: 100
+    lat_min: 21.0
+    lat_max: 33.0
+detection:
+  baseline: {first: 1982, last: 2011}
+  window_half_width_days: 5
+  smoothing_width_days: 31
+  percentile: 90
+  min_duration_days: 5
+  max_gap_days: 2
+  map_coarsen: 1
+trends:
+  decade_start: 1982
+  decade_length_years: 10
+  bootstrap_block_years: 3
+  bootstrap_samples: 2000
+  seed: 0
+event_year: 2023
+forecast:
+  coarsen: 5
+  max_lead_days: 10
+  history_days: 3
+  splits:
+    train: {first: 1982, last: 2020}
+    validation: {first: 2021, last: 2021}
+    test: {first: 2022, last: 2025}
+  bootstrap_block_days: 10
+  bootstrap_samples: 1000
+  models: [persistence, aurora]
+  aurora:
+    size: pretrained
+    use_lora: true
+    train_steps: 20000
+    batch_size: 4
+    learning_rate: 0.0003
+    device: cuda
+  unet:
+    base_channels: 16
+    depth: 2
+    epochs: 8
+    batch_size: 32
+    learning_rate: 0.001
+    patience_epochs: 2
+    seeds: [0]
+  seed: 0
+output_dir: results/aurora
