@@ -21,3 +21,5 @@ jobs:
       - run: uv run canary-mhw prepare --config configs/smoke.yaml
       - run: uv run canary-mhw headline --config configs/smoke.yaml
       - run: uv run canary-mhw aurora-experiment --config configs/smoke_aurora.yaml
+      - run: uv run canary-mhw prepare --config configs/sample.yaml
+      - run: uv run canary-mhw headline --config configs/sample.yaml
