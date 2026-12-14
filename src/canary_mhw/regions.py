@@ -9,7 +9,7 @@ import numpy as np
 import numpy.typing as npt
 from scipy import ndimage
 
-from canary_mhw.config import BoxRegion, CoastalBandRegion, RegionConfig
+from canary_mhw.config import BoxRegion, CoastalBandRegion, RegionConfig, exclusions
 
 KM_PER_DEGREE_LATITUDE = 111.2
 BoolGrid = npt.NDArray[np.bool_]
@@ -91,6 +91,26 @@ class CoastalBandSelector:
         return np.asarray((distance <= self.width_km) & grid.sea & lat_ok[:, None])
 
 
+@dataclass(frozen=True)
+class DifferenceSelector:
+    """Sea cells of ``base`` that none of the ``excluded`` selectors contains.
+
+    Keeps sub-regions disjoint: the Canary Islands box minus the upwelling band
+    has no cell in common with the band, so the two catalogues never share a cell.
+    """
+
+    name: str
+    base: RegionSelector
+    excluded: tuple[RegionSelector, ...]
+
+    def mask(self, grid: Grid) -> BoolGrid:
+        """Boolean mask of shape ``(n_lat, n_lon)``, False on land."""
+        kept = self.base.mask(grid).copy()
+        for selector in self.excluded:
+            kept &= ~selector.mask(grid)
+        return kept
+
+
 def largest_land_component(land: BoolGrid) -> BoolGrid:
     """The largest 8-connected land component."""
     labels, count = ndimage.label(land, structure=np.ones((3, 3), dtype=bool))
@@ -101,7 +121,7 @@ def largest_land_component(land: BoolGrid) -> BoolGrid:
 
 
 def build_selector(region: RegionConfig) -> RegionSelector:
-    """Construct the selector for a configured region."""
+    """Construct the selector for a configured region, ignoring its exclusions."""
     if isinstance(region, BoxRegion):
         box = region.bbox
         return BoxSelector(region.name, box.lon_min, box.lon_max, box.lat_min, box.lat_max)
@@ -110,9 +130,28 @@ def build_selector(region: RegionConfig) -> RegionSelector:
     raise TypeError(f"unsupported region config: {type(region).__name__}")
 
 
+def build_selectors(regions: tuple[RegionConfig, ...]) -> dict[str, RegionSelector]:
+    """Selector per region name, with each region's ``exclude`` list subtracted.
+
+    Raises
+    ------
+    KeyError
+        If a region excludes a name that is not configured.
+    """
+    plain = {r.name: build_selector(r) for r in regions}
+    selectors: dict[str, RegionSelector] = {}
+    for region in regions:
+        excluded = tuple(plain[name] for name in exclusions(region))
+        base = plain[region.name]
+        selectors[region.name] = (
+            DifferenceSelector(region.name, base, excluded) if excluded else base
+        )
+    return selectors
+
+
 def region_masks(regions: tuple[RegionConfig, ...], grid: Grid) -> dict[str, BoolGrid]:
     """Mask per region name; raises if a region contains no sea cell."""
-    masks = {r.name: build_selector(r).mask(grid) for r in regions}
+    masks = {name: s.mask(grid) for name, s in build_selectors(regions).items()}
     empty = [name for name, mask in masks.items() if not mask.any()]
     if empty:
         raise ValueError(f"regions without sea cells on this grid: {empty}")
