@@ -16,7 +16,7 @@ import xarray as xr
 from zarr.codecs import BloscCodec
 
 from canary_mhw.config import DataConfig
-from canary_mhw.rawfiles import LAND_FLAG, WATER_FLAG, open_raw_mask, open_raw_sst
+from canary_mhw.rawfiles import LAND_FLAG, WATER_FLAG, RawSource
 from canary_mhw.regions import Grid
 
 logger = logging.getLogger(__name__)
@@ -49,14 +49,18 @@ def coarsen_sst(sst: xr.DataArray, sea: xr.DataArray, factor: int) -> xr.Dataset
     return xr.Dataset({"sst": coarse_sst.where(coarse_sea), "sea": coarse_sea})
 
 
-def prepare_stores(data: DataConfig, coarsen: int) -> None:
-    """Convert raw kelvin files into the native and coarse analysis stores."""
-    kelvin = open_raw_sst(data)
+def raw_celsius(raw: RawSource, data: DataConfig) -> tuple[xr.DataArray, xr.DataArray]:
+    """SST in degC over the configured period and its sea mask, both lazy except the mask."""
     period = slice(f"{data.period.first}-01-01", f"{data.period.last}-12-31")
-    sst = (kelvin.sel(time=period) - KELVIN_OFFSET).astype(np.float32).rename("sst")
+    sst = (raw.sst_kelvin().sel(time=period) - KELVIN_OFFSET).astype(np.float32).rename("sst")
     sst.attrs = {"units": "degC", "long_name": "analysed SST at 20 cm depth"}
-    flags = open_raw_mask(data).reindex_like(sst.isel(time=0, drop=True), method="nearest")
-    sea = sea_mask(flags, sst).compute()
+    flags = raw.surface_flags().reindex_like(sst.isel(time=0, drop=True), method="nearest")
+    return sst, sea_mask(flags, sst).compute()
+
+
+def prepare_stores(raw: RawSource, data: DataConfig, coarsen: int) -> None:
+    """Convert raw kelvin data into the native and coarse analysis stores."""
+    sst, sea = raw_celsius(raw, data)
     logger.info("sea cells: %d of %d", int(sea.sum()), sea.size)
     chunks = {"time": -1, "latitude": data.spatial_chunk, "longitude": data.spatial_chunk}
     native = xr.Dataset({"sst": sst.where(sea), "sea": sea}).chunk(chunks)

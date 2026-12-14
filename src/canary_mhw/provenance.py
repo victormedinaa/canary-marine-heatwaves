@@ -30,13 +30,20 @@ def attribution_lines(config: ExperimentConfig) -> list[str]:
             "These values are not observations.",
         ]
     data = config.data
-    return [
+    lines = [
         "Generated using E.U. Copernicus Marine Service Information; "
         f"https://doi.org/{data.product_doi}",
         f"Product: {data.product_title} ({data.product_id}), dataset {data.dataset_id}, "
         f"version {data.dataset_version}.",
         f"ESA SST CCI analysis v3.0, CC BY 4.0. Dataset paper: {DATASET_PAPER}",
     ]
+    if config.sample is not None and config.source == "sample":
+        lines.append(
+            f"Input: the committed sample {config.sample.file.name}, block means of "
+            f"{config.sample.coarsen} x {config.sample.coarsen} native cells; "
+            "not the native-resolution record."
+        )
+    return lines
 
 
 def write_csv(frame: pd.DataFrame, path: Path, config: ExperimentConfig) -> None:

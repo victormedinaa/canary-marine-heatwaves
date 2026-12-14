@@ -88,6 +88,24 @@ class SyntheticConfig(FrozenModel):
     injected_event_peak_c: float = 2.5
 
 
+class SampleConfig(FrozenModel):
+    """A committed real-data subset cut from the raw files of another config.
+
+    The subset is the ``data`` box and period of the sample config, block-averaged
+    by ``coarsen`` in both directions. Its SHA-256 sits next to it in
+    ``<file>.sha256``.
+    """
+
+    file: Path
+    source_config: Path
+    coarsen: int = Field(gt=0)
+
+    @property
+    def checksum_file(self) -> Path:
+        """Path of the ``sha256sum``-format checksum of ``file``."""
+        return self.file.with_name(f"{self.file.name}.sha256")
+
+
 class BoxRegion(FrozenModel):
     """Sea cells inside a longitude-latitude box, minus the cells of any ``exclude`` region.
 
@@ -232,12 +250,13 @@ class ForecastConfig(FrozenModel):
 
 
 class ExperimentConfig(FrozenModel):
-    """Everything one run needs; ``source`` picks real or synthetic data."""
+    """Everything one run needs; ``source`` picks downloaded, sample or synthetic data."""
 
     name: str
-    source: Literal["copernicus", "synthetic"]
+    source: Literal["copernicus", "sample", "synthetic"]
     data: DataConfig
     synthetic: SyntheticConfig | None = None
+    sample: SampleConfig | None = None
     regions: tuple[RegionConfig, ...]
     detection: DetectionConfig
     trends: TrendConfig = TrendConfig()
@@ -249,6 +268,8 @@ class ExperimentConfig(FrozenModel):
     def _consistent(self) -> ExperimentConfig:
         if self.source == "synthetic" and self.synthetic is None:
             raise ValueError("source 'synthetic' needs a 'synthetic' section")
+        if self.source == "sample" and self.sample is None:
+            raise ValueError("source 'sample' needs a 'sample' section")
         if not set(self.detection.baseline.years()) <= set(self.data.period.years()):
             raise ValueError("detection baseline must lie inside the data period")
         if not set(self.detection.baseline.years()) <= set(self.forecast.splits.train.years()):

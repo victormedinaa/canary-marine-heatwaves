@@ -62,6 +62,12 @@ def _synthesize(config: ExperimentConfig, args: argparse.Namespace) -> None:
     write_synthetic_raw(config.data, config.synthetic)
 
 
+def _build_sample(config: ExperimentConfig, args: argparse.Namespace) -> None:
+    from canary_mhw.sample import build_sample  # noqa: PLC0415
+
+    build_sample(config)
+
+
 def _stage(name: str) -> Callable[[ExperimentConfig, argparse.Namespace], None]:
     def run(config: ExperimentConfig, args: argparse.Namespace) -> None:
         from canary_mhw import pipeline  # noqa: PLC0415
@@ -134,6 +140,10 @@ def _aurora_experiment(config: ExperimentConfig, args: argparse.Namespace) -> No
 COMMANDS: dict[str, tuple[Callable[[ExperimentConfig, argparse.Namespace], None], str]] = {
     "download": (_download, "Fetch the SST and mask subsets from Copernicus Marine."),
     "synthesize": (_synthesize, "Write synthetic raw files with the product schema."),
+    "build-sample": (
+        _build_sample,
+        "Cut the committed real-data sample from downloaded raw files (maintainers only).",
+    ),
     "prepare": (_stage("prepare"), "Build the native and coarse analysis stores."),
     "detect": (_stage("detect"), "Region catalogues and per-cell heatwave summaries."),
     "trends": (_stage("trends"), "Per-decade statistics and Theil-Sen trends."),
@@ -191,8 +201,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run one command; missing inputs, credentials and out-of-scope configs exit with status 2."""
+    """Run one command; missing or corrupt inputs, credentials and out-of-scope configs exit 2."""
     from canary_mhw.download import MissingCredentialsError  # noqa: PLC0415
+    from canary_mhw.rawfiles import ChecksumMismatchError  # noqa: PLC0415
 
     args = build_parser().parse_args(argv)
     logging.basicConfig(
@@ -201,7 +212,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         config = load_config(args.config)
         COMMANDS[args.command][0](config, args)
-    except (FileNotFoundError, MissingCredentialsError, ScopeError) as error:
+    except (
+        FileNotFoundError,
+        MissingCredentialsError,
+        ScopeError,
+        ChecksumMismatchError,
+    ) as error:
         logger.error("%s", error)
         return MISSING_INPUT_EXIT
     return 0
