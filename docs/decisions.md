@@ -129,3 +129,13 @@ Options. Accept overlapping regions; move the box's east edge west until it clea
 Choice. Subtract the band. A box region takes an `exclude` list of other region names, and `DifferenceSelector` removes their cells. Exclusions are one level deep: an excluded region may not exclude anything itself, which config validation enforces. The box bounds in config stay the documented ones.
 
 Consequence. On the real grid the islands region drops to 4,066 native and 171 coarse sea cells and shares none with the band; together the two cover exactly the original islands box plus the rest of the band (`tests/test_regions.py`, which also runs on the real stores when they exist locally). Moving the east edge west of -14.3 would have cut most of Fuerteventura and Lanzarote and their coastal water out of the islands region. `canary_box` still contains both sub-regions. Catalogues from runs before this change are not comparable for `canary_islands`.
+
+## 16. A committed real-data sample at 0.25 degrees (decided by the author)
+
+Context. The quickstart ran only on synthetic data, so a first run said nothing about the ocean. The Copernicus Marine licence allows distributing derivative work that does not keep the original pixel structure, with the credit of section 2.4(a); the ESA SST CCI analysis is CC BY 4.0. Detection needs a 30-year baseline, so a short period would not exercise the method.
+
+Options. Keep synthetic data only; commit a native-resolution window over a few years; commit a coarsened window over the full period.
+
+Choice. 5 x 5 block means (0.25 degrees) over lon -18.45 to -12.95 and lat 26.8 to 29.8 for 1982-2025, int16 at 0.01 K in one compressed NetCDF of 4.5 MB, with a SHA-256 file. `canary-mhw build-sample` cuts it from the downloaded stores and rebuilds it byte for byte. The window edges are 0.25 degree cell edges of the full box, so sample cells equal the forecast-grid cells of `configs/canary.yaml`. A `RawSource` protocol lets `prepare` read either the per-year Zarr stores or the sample file; the config's `source` selects the reader.
+
+Consequence. `uv sync` plus two commands give real catalogues, trends, the 2023 ranking and forecast skill in about a minute on a laptop CPU. The sample is not the headline: detection runs at 0.25 degrees, most islands are sub-grid, and the upwelling band holds only the coast near Cape Juby. A window covering the African coast at the same resolution would exceed 5 MB. The synthetic smoke config stays as the no-data test, and CI runs both.
