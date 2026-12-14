@@ -1,0 +1,51 @@
+name: sample
+source: sample
+data:
+  bbox: {lon_min: -18.45, lon_max: -12.95, lat_min: 26.8, lat_max: 29.8}
+  period: {first: 1982, last: 2025}
+  raw_dir: data/sample
+  store: data/processed/sample/sst.zarr
+  coarse_store: data/processed/sample/sst_coarse.zarr
+  spatial_chunk: 12
+sample:
+  file: data/sample/canary_sst_sample.nc
+  source_config: configs/canary.yaml
+  coarsen: 5
+regions:
+  - kind: box
+    name: canary_box
+    bbox: {lon_min: -18.45, lon_max: -12.95, lat_min: 26.8, lat_max: 29.8}
+  - kind: box
+    name: canary_islands
+    bbox: {lon_min: -18.5, lon_max: -13.0, lat_min: 27.3, lat_max: 29.5}
+    exclude: [upwelling]
+  - kind: coastal_band
+    name: upwelling
+    width_km: 100
+    lat_min: 21.0
+    lat_max: 33.0
+detection:
+  baseline: {first: 1982, last: 2011}
+event_year: 2023
+trends:
+  decade_start: 1982
+  decade_length_years: 10
+  bootstrap_samples: 1000
+forecast:
+  coarsen: 1
+  max_lead_days: 10
+  history_days: 3
+  splits:
+    train: {first: 1982, last: 2020}
+    validation: {first: 2021, last: 2021}
+    test: {first: 2022, last: 2025}
+  bootstrap_samples: 200
+  models: [persistence, damped_persistence, climatology, unet]
+  unet:
+    base_channels: 8
+    depth: 2
+    epochs: 3
+    batch_size: 32
+    max_train_samples: 2048
+    seeds: [0]
+output_dir: outputs/sample

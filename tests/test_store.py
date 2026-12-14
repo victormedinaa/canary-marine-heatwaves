@@ -9,7 +9,13 @@ import xarray as xr
 from numcodecs import Blosc
 
 from canary_mhw.config import DataConfig
-from canary_mhw.rawfiles import LAND_FLAG, WATER_FLAG, raw_mask_path, raw_year_path
+from canary_mhw.rawfiles import (
+    LAND_FLAG,
+    WATER_FLAG,
+    YearlyZarrSource,
+    raw_mask_path,
+    raw_year_path,
+)
 from canary_mhw.store import KELVIN_OFFSET, open_store, prepare_stores
 
 YEARS = (2001, 2002)
@@ -80,7 +86,7 @@ def toolbox_raw(tmp_path: Path) -> DataConfig:
 
 
 def test_prepare_reads_toolbox_v2_blosc_stores_and_round_trips(toolbox_raw: DataConfig) -> None:
-    prepare_stores(toolbox_raw, coarsen=2)
+    prepare_stores(YearlyZarrSource(toolbox_raw), toolbox_raw, coarsen=2)
     native = open_store(toolbox_raw.store)
     expected = xr.concat([kelvin_field(y) for y in YEARS], dim="time") - KELVIN_OFFSET
     sea = native["sea"].to_numpy()

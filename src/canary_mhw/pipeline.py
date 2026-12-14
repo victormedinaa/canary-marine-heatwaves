@@ -15,6 +15,7 @@ from canary_mhw.catalogue import detect_series, regional_mean_series
 from canary_mhw.cells import daily_extent, detect_cells
 from canary_mhw.config import ExperimentConfig
 from canary_mhw.provenance import attribution_lines, write_csv, write_manifest
+from canary_mhw.rawfiles import build_raw_source
 from canary_mhw.regions import Grid, area_weights, region_masks
 from canary_mhw.store import coarsen_sst, dates_of, grid_of, open_store, prepare_stores
 from canary_mhw.trends import (
@@ -50,7 +51,7 @@ def read_result(config: ExperimentConfig, name: str, dates: tuple[str, ...] = ()
 
 def run_prepare(config: ExperimentConfig) -> None:
     """Build the native and coarse analysis stores from the raw files."""
-    prepare_stores(config.data, config.forecast.coarsen)
+    prepare_stores(build_raw_source(config), config.data, config.forecast.coarsen)
     write_manifest(config, "prepare", {"store": str(config.data.store)})
 
 
