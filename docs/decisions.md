@@ -36,9 +36,9 @@ Choice. An independent, vectorised implementation under MIT. It follows the refe
 
 ## 5. Sub-regions
 
-Choice. `canary_box` is the full box (lon -20.97 to -5.975, lat 19.55 to 34.525). `canary_islands` is lon -18.5 to -13.0, lat 27.3 to 29.5. `upwelling` is every sea cell within 100 km of the largest connected land component (the African continent) between 21 and 33 N, so island coasts do not count.
+Choice. `canary_box` is the full box (lon -20.97 to -5.975, lat 19.55 to 34.525). `canary_islands` is lon -18.5 to -13.0, lat 27.3 to 29.5, minus the upwelling band (decision 15). `upwelling` is every sea cell within 100 km of the largest connected land component (the African continent) between 21 and 33 N, so island coasts do not count.
 
-Consequence. The band follows the coast of the product's own land mask. Its fit has been checked only on the synthetic land mask; `canary-mhw figures` draws `regions.png` so the bounds can be checked against the real mask after the first download.
+Consequence. The band follows the coast of the product's own land mask. `canary-mhw figures` draws `regions.png` to check the bounds against the real mask; the first real run's figure showed the overlap that decision 15 removes.
 
 ## 6. Forecast set-up
 
@@ -119,3 +119,13 @@ Options. Keep one string and ignore untracked files; keep one string and list ev
 Choice. Four fields: `git_commit` (SHA of `HEAD`), `tracked_files_clean` (no modified, staged, deleted, renamed or conflicted tracked file), `untracked_present` and `untracked_paths` (as git reports them, one entry per untracked directory). One `git status --porcelain=v1` call feeds a pure parser. If git is missing or the working directory is not inside a checkout, the stage raises `GitStateError` rather than writing `unknown`.
 
 Consequence. A result is tied to code when `tracked_files_clean` is true; `untracked_paths` shows what else was in the tree. Each manifest is written when its stage ends, so after the first stage of a run `results/` itself shows up as untracked until it is committed. Commands must run from a git checkout. The CSV outputs of a stage are written before its manifest, so a missing git costs only the manifest.
+
+## 15. Canary Islands box minus the upwelling band (decided by the author)
+
+Context. The first real run's `regions.png` showed the east edge of the islands box (-13.0) inside the 100 km band off Cape Juby. On the real grid 542 of the box's 4,608 native sea cells (lat 27.3-28.8 N, lon -14.3 to -13.0) and 21 of 192 coarse cells belonged to both regions, so upwelling water entered the islands catalogue and the same cells were counted in both.
+
+Options. Accept overlapping regions; move the box's east edge west until it clears the band; subtract the band from the box.
+
+Choice. Subtract the band. A box region takes an `exclude` list of other region names, and `DifferenceSelector` removes their cells. Exclusions are one level deep: an excluded region may not exclude anything itself, which config validation enforces. The box bounds in config stay the documented ones.
+
+Consequence. On the real grid the islands region drops to 4,066 native and 171 coarse sea cells and shares none with the band; together the two cover exactly the original islands box plus the rest of the band (`tests/test_regions.py`, which also runs on the real stores when they exist locally). Moving the east edge west of -14.3 would have cut most of Fuerteventura and Lanzarote and their coastal water out of the islands region. `canary_box` still contains both sub-regions. Catalogues from runs before this change are not comparable for `canary_islands`.
