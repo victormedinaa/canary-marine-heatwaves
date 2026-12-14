@@ -1,6 +1,6 @@
 # Data attribution
 
-No observational data is committed to this repository. `canary-mhw download` fetches it from the Copernicus Marine Service with your own account; `canary-mhw synthesize` writes synthetic files with the same schema.
+The only observational data committed to this repository is `data/sample/canary_sst_sample.nc`, a 0.25 degree derivative of the product described below; its attribution, changes and licence basis are in [sample/ATTRIBUTION.md](sample/ATTRIBUTION.md). `canary-mhw download` fetches the full product from the Copernicus Marine Service with your own account; `canary-mhw synthesize` writes synthetic files with the same schema.
 
 Every result file produced from real data starts with these lines, and any redistribution or derived product should carry them too.
 

@@ -12,7 +12,7 @@ How have marine heatwaves around the Canary Islands and along the north-west Afr
 
 ## Headline
 
-The real-data run has not been done yet: no Copernicus Marine credentials were available when this was built. Every value below is `pending` until `canary-mhw headline --config configs/canary.yaml` writes it to `results/`. The pipeline has been run end to end on synthetic data only.
+Every value below is `pending` until `canary-mhw headline --config configs/canary.yaml`, run from a committed tree, writes it to `results/`. So far the pipeline has run end to end at full resolution once, before the region change below, and on the committed sample and synthetic data.
 
 | Region | Events per year, 1982-1991 | Events per year, 2012-2021 | Heatwave days per year, trend per decade (95% CI) | 2023 event: duration, rank by cumulative intensity |
 |---|---|---|---|---|
@@ -31,18 +31,29 @@ Sources once produced: `results/mhw_decades.csv`, `results/mhw_trends.csv`, `res
 
 Aurora is not in these tables or in the headline figures. It is an experimental run with its own command, described below, and its scores are `pending`.
 
-## Quickstart on synthetic data
+## Quickstart on a real sample
 
-No account is needed. These commands run the whole pipeline on a 24 x 24 synthetic field with the product's schema, in about a minute on a laptop CPU.
+No account is needed. The repository ships `data/sample/canary_sst_sample.nc`, 4.5 MB of the real product around the islands: 12 x 22 cells at 0.25 degrees (lon -18.45 to -12.95, lat 26.8 to 29.8), every day from 1982 to 2025. I kept the full period because the 1982-2011 baseline and the per-decade trends need it, and coarsened space instead.
 
 ```bash
-uv sync --all-extras
+uv sync
+uv run canary-mhw prepare --config configs/sample.yaml
+uv run canary-mhw headline --config configs/sample.yaml
+```
+
+On my laptop CPU with two threads, from a fresh clone and a warm `uv` cache, `prepare` took 16 s and `headline` 49 s. Outputs land in `outputs/sample/`: heatwave catalogues for the three regions, decadal statistics and trends, the 2023 event ranked against the record, forecast skill on heatwave and normal days, and four figures in `outputs/sample/figures/`. `event_2023.png` shows the 2023 heatwave against the climatology and threshold in each region.
+
+This is the headline pipeline on real data, at a resolution and model size that fit a quick run. It is not the headline result: detection runs on 0.25 degree cells instead of the native 0.05 degrees, the islands are sub-grid, the band holds only the coast near Cape Juby, and the U-Net trains one seed for three epochs on 2,048 windows. `prepare` checks the file against `data/sample/canary_sst_sample.nc.sha256` and stops if it differs. The sample's licence basis, attribution and construction are in [data/sample/ATTRIBUTION.md](data/sample/ATTRIBUTION.md). `uv run canary-mhw --help` and `uv run canary-mhw <command> --help` list every option.
+
+A synthetic field with the product's schema exercises the same code in about a minute, and CI runs it:
+
+```bash
 uv run canary-mhw synthesize --config configs/smoke.yaml
 uv run canary-mhw prepare --config configs/smoke.yaml
 uv run canary-mhw headline --config configs/smoke.yaml
 ```
 
-Outputs land in `outputs/smoke/`: event catalogues, decadal statistics, the event-year summary, forecast skill tables, the ACC comparison and four figures. The synthetic field has a trend and an injected 2023 warm anomaly, so the numbers show that each stage works and nothing about the ocean. `uv run canary-mhw --help` and `uv run canary-mhw <command> --help` list every option.
+Its numbers show that each stage works and nothing about the ocean.
 
 ## Running on the real data
 
@@ -124,11 +135,11 @@ An earlier version of this repository reported an RMSE of 0.119 K and an ACC of 
 
 ## Layout
 
-`src/canary_mhw/` holds the package: `download.py`, `synthetic.py` and `store.py` for data; `climatology.py`, `detection.py`, `catalogue.py` and `cells.py` for detection; `trends.py` and `case_study.py`; `forecast/` for baselines, U-Net, the experimental Aurora adapter and verification; `pipeline.py` and `cli.py` wire it together. `configs/` holds the real and smoke experiments. Tests run with `uv run pytest` in under a minute on two CPU threads.
+`src/canary_mhw/` holds the package: `download.py`, `rawfiles.py`, `sample.py`, `synthetic.py` and `store.py` for data; `climatology.py`, `detection.py`, `catalogue.py` and `cells.py` for detection; `trends.py` and `case_study.py`; `forecast/` for baselines, U-Net, the experimental Aurora adapter and verification; `pipeline.py` and `cli.py` wire it together. `configs/` holds the real, sample and smoke experiments. Tests run with `uv run pytest` in under a minute on two CPU threads.
 
 ## Data attribution
 
-Generated using E.U. Copernicus Marine Service Information; https://doi.org/10.48670/moi-00169. Product: ESA SST CCI and C3S reprocessed sea surface temperature analyses (`SST_GLO_SST_L4_REP_OBSERVATIONS_010_024`), dataset `ESACCI-GLO-SST-L4-REP-OBS-SST`, version 202603, ESA SST CCI analysis v3.0 under CC BY 4.0. See [data/ATTRIBUTION.md](data/ATTRIBUTION.md). No observational data is stored in this repository.
+Generated using E.U. Copernicus Marine Service Information; https://doi.org/10.48670/moi-00169. Product: ESA SST CCI and C3S reprocessed sea surface temperature analyses (`SST_GLO_SST_L4_REP_OBSERVATIONS_010_024`), dataset `ESACCI-GLO-SST-L4-REP-OBS-SST`, version 202603, ESA SST CCI analysis v3.0 under CC BY 4.0. See [data/ATTRIBUTION.md](data/ATTRIBUTION.md). The only observational data in this repository is the 0.25 degree sample described in [data/sample/ATTRIBUTION.md](data/sample/ATTRIBUTION.md).
 
 ## References
 
