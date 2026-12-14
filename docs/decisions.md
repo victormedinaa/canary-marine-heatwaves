@@ -109,3 +109,13 @@ Options. The area-mean series of each region; a cell-fraction threshold such as 
 Choice. A verification day is a heatwave day for a region when that region's area-mean series is in a Hobday event on that day, the same series as its event catalogue.
 
 Consequence. The regime split and the catalogue agree by construction, and no extra threshold is needed. A heatwave day can include cells that are not in a heatwave, and a localised event that leaves the area mean below threshold counts as a normal day. The README states this under Limitations.
+
+## 14. Tree state in run manifests
+
+Context. Each stage writes `manifest_<stage>.json` with the code revision. The first real headline run recorded `<sha>-dirty` in five of six manifests because `git status --porcelain` listed the untracked `results/` and `docs/figures/` that the run itself had written. The flag could not tell edited source from new outputs, and the manifest did not say which entries set it, so those results could not be tied to committed code.
+
+Options. Keep one string and ignore untracked files; keep one string and list every entry; split the state into separate fields.
+
+Choice. Four fields: `git_commit` (SHA of `HEAD`), `tracked_files_clean` (no modified, staged, deleted, renamed or conflicted tracked file), `untracked_present` and `untracked_paths` (as git reports them, one entry per untracked directory). One `git status --porcelain=v1` call feeds a pure parser. If git is missing or the working directory is not inside a checkout, the stage raises `GitStateError` rather than writing `unknown`.
+
+Consequence. A result is tied to code when `tracked_files_clean` is true; `untracked_paths` shows what else was in the tree. Each manifest is written when its stage ends, so after the first stage of a run `results/` itself shows up as untracked until it is committed. Commands must run from a git checkout. The CSV outputs of a stage are written before its manifest, so a missing git costs only the manifest.
