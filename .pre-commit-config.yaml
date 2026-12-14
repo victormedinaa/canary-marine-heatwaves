@@ -12,3 +12,4 @@ repos:
       - id: check-yaml
       - id: check-added-large-files
         args: ["--maxkb=1024"]
+        exclude: ^data/sample/canary_sst_sample\.nc$
