@@ -63,7 +63,7 @@ Outputs land in `outputs/smoke/`: event catalogues, decadal statistics, the even
 
 Each stage writes `manifest_<stage>.json` next to its outputs: the resolved config, package versions, the commit SHA (`git_commit`), whether tracked files matched that commit (`tracked_files_clean`), and any untracked paths (`untracked_present`, `untracked_paths`). Run the commands from a git checkout; outside one a stage stops with an error instead of writing an unknown revision.
 
-My estimate for step 3 on a laptop CPU with two threads is under one hour (about 5 minutes to prepare, 5 for detection, 1 for trends, 40 for three U-Net seeds, a few for the baselines and figures). These are extrapolations from timed runs on a synthetic field with the real time axis and one ninth of the cells, and from a timed U-Net training step on the 60 x 60 forecast grid. They are not measurements on the real data.
+The first real `headline` run on my laptop CPU took about 90 minutes: 6.5 for detection, under 1 for trends, 82 for the forecast stage (three U-Net seeds, 22 epochs in all at 2.5 to 5 minutes each) and under 1 for the ACC comparison and figures. My earlier estimate of under one hour, extrapolated from synthetic data, was low because a U-Net epoch on the real 60 x 60 grid took more than twice the extrapolated 1.5 minutes. `prepare` was not timed separately.
 
 ## Experimental: Aurora
 
