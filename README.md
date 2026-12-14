@@ -61,6 +61,8 @@ Outputs land in `outputs/smoke/`: event catalogues, decadal statistics, the even
    uv run canary-mhw headline --config configs/canary.yaml --figures-dir docs/figures
    ```
 
+Each stage writes `manifest_<stage>.json` next to its outputs: the resolved config, package versions, the commit SHA (`git_commit`), whether tracked files matched that commit (`tracked_files_clean`), and any untracked paths (`untracked_present`, `untracked_paths`). Run the commands from a git checkout; outside one a stage stops with an error instead of writing an unknown revision.
+
 My estimate for step 3 on a laptop CPU with two threads is under one hour (about 5 minutes to prepare, 5 for detection, 1 for trends, 40 for three U-Net seeds, a few for the baselines and figures). These are extrapolations from timed runs on a synthetic field with the real time axis and one ninth of the cells, and from a timed U-Net training step on the 60 x 60 forecast grid. They are not measurements on the real data.
 
 ## Experimental: Aurora
