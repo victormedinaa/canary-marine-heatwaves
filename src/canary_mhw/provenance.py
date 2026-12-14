@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib import metadata
 from pathlib import Path
@@ -17,6 +18,7 @@ DATASET_PAPER = (
     "since 1980 for climate applications. Scientific Data 11, 326. "
     "https://doi.org/10.1038/s41597-024-03147-w"
 )
+UNTRACKED_PREFIX = "?? "
 TRACKED_PACKAGES = ("canary-mhw", "copernicusmarine", "numpy", "pandas", "scipy", "torch", "xarray")
 
 
@@ -49,18 +51,84 @@ def write_csv(frame: pd.DataFrame, path: Path, config: ExperimentConfig) -> None
         frame.to_csv(handle, index=False, float_format="%.4f", lineterminator="\n")
 
 
-def git_revision(repo: Path) -> str:
-    """Current commit SHA, with ``-dirty`` when the tree has uncommitted changes."""
+class GitStateError(RuntimeError):
+    """Git is missing or the working directory is not inside a git checkout."""
+
+
+@dataclass(frozen=True)
+class WorktreeStatus:
+    """Cleanliness of a working tree, split by tracked and untracked entries.
+
+    Attributes
+    ----------
+    tracked_files_clean
+        No tracked file is modified, staged, deleted, renamed or in conflict.
+    untracked_paths
+        Untracked entries as git reports them; an untracked directory is one entry.
+    """
+
+    tracked_files_clean: bool
+    untracked_paths: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class GitState:
+    """Commit and working-tree status recorded in every run manifest."""
+
+    commit: str
+    worktree: WorktreeStatus
+
+    def as_record(self) -> dict[str, object]:
+        """Flat manifest fields: commit, tracked cleanliness and untracked entries."""
+        return {
+            "git_commit": self.commit,
+            "tracked_files_clean": self.worktree.tracked_files_clean,
+            "untracked_present": bool(self.worktree.untracked_paths),
+            "untracked_paths": list(self.worktree.untracked_paths),
+        }
+
+
+def parse_porcelain(porcelain: str) -> WorktreeStatus:
+    """Split ``git status --porcelain=v1`` output into tracked and untracked entries.
+
+    A line starting with ``??`` is untracked; any other non-empty line is a change to
+    a tracked file in the index or the working tree.
+    """
+    lines = [line for line in porcelain.splitlines() if line.strip()]
+    untracked = tuple(
+        line.removeprefix(UNTRACKED_PREFIX) for line in lines if line.startswith(UNTRACKED_PREFIX)
+    )
+    return WorktreeStatus(
+        tracked_files_clean=len(untracked) == len(lines), untracked_paths=untracked
+    )
+
+
+def _git(repo: Path, *arguments: str) -> str:
     try:
-        sha = subprocess.run(
-            ["git", "rev-parse", "HEAD"], cwd=repo, capture_output=True, text=True, check=True
-        ).stdout.strip()
-        status = subprocess.run(
-            ["git", "status", "--porcelain"], cwd=repo, capture_output=True, text=True, check=True
-        ).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
-    return f"{sha}-dirty" if status else sha
+        completed = subprocess.run(
+            ["git", *arguments], cwd=repo, capture_output=True, text=True, check=True
+        )
+    except FileNotFoundError as error:
+        raise GitStateError("git is not installed; manifests need it for provenance") from error
+    except subprocess.CalledProcessError as error:
+        raise GitStateError(
+            f"`git {' '.join(arguments)}` failed in {repo}: {error.stderr.strip()}; "
+            "run canary-mhw from inside a git checkout of the repository"
+        ) from error
+    return completed.stdout
+
+
+def git_state(repo: Path) -> GitState:
+    """Commit SHA and working-tree status of the checkout containing ``repo``.
+
+    Raises
+    ------
+    GitStateError
+        If git is not installed or ``repo`` is not inside a git checkout.
+    """
+    commit = _git(repo, "rev-parse", "HEAD").strip()
+    status = _git(repo, "status", "--porcelain=v1", "--untracked-files=normal")
+    return GitState(commit=commit, worktree=parse_porcelain(status))
 
 
 def package_versions() -> dict[str, str]:
@@ -81,7 +149,7 @@ def write_manifest(config: ExperimentConfig, stage: str, extra: dict[str, object
     record = {
         "stage": stage,
         "created_utc": datetime.now(UTC).isoformat(timespec="seconds"),
-        "git_revision": git_revision(Path.cwd()),
+        **git_state(Path.cwd()).as_record(),
         "packages": package_versions(),
         "config": json.loads(config.model_dump_json()),
         **extra,
