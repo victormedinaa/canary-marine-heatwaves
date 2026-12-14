@@ -89,11 +89,16 @@ class SyntheticConfig(FrozenModel):
 
 
 class BoxRegion(FrozenModel):
-    """Sea cells inside a longitude-latitude box."""
+    """Sea cells inside a longitude-latitude box, minus the cells of any ``exclude`` region.
+
+    ``exclude`` names other configured regions whose cells are removed from the
+    box, so that two sub-regions never share a cell.
+    """
 
     kind: Literal["box"] = "box"
     name: str
     bbox: BoundingBox
+    exclude: tuple[str, ...] = ()
 
 
 class CoastalBandRegion(FrozenModel):
@@ -253,7 +258,28 @@ class ExperimentConfig(FrozenModel):
         names = [r.name for r in self.regions]
         if len(set(names)) != len(names):
             raise ValueError(f"region names repeat: {names}")
+        _check_exclusions(self.regions)
         return self
+
+
+def _check_exclusions(regions: tuple[RegionConfig, ...]) -> None:
+    """Excluded regions must exist, differ from the region and exclude nothing themselves."""
+    by_name = {r.name: r for r in regions}
+    for region in regions:
+        for excluded in exclusions(region):
+            if excluded == region.name:
+                raise ValueError(f"region {region.name!r} excludes itself")
+            if excluded not in by_name:
+                raise ValueError(f"region {region.name!r} excludes unknown region {excluded!r}")
+            if exclusions(by_name[excluded]):
+                raise ValueError(
+                    f"region {region.name!r} excludes {excluded!r}, which has exclusions itself"
+                )
+
+
+def exclusions(region: RegionConfig) -> tuple[str, ...]:
+    """Names of the regions whose cells ``region`` leaves out."""
+    return region.exclude if isinstance(region, BoxRegion) else ()
 
 
 def load_config(path: Path) -> ExperimentConfig:

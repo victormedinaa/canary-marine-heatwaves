@@ -26,7 +26,7 @@ def tiny_config(tmp_path: Path) -> Path:
         "coarse_store": str(tmp_path / "coarse.zarr"),
         "spatial_chunk": 6,
     }
-    raw["regions"] = raw["regions"][:2]
+    raw["regions"] = [raw["regions"][0], raw["regions"][1] | {"exclude": []}]
     raw["forecast"] |= {"models": ["persistence", "damped_persistence", "climatology"]}
     raw["trends"] |= {"bootstrap_samples": 20}
     raw["forecast"] |= {"bootstrap_samples": 20}

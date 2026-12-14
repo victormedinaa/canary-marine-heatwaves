@@ -14,6 +14,7 @@ regions:
   - kind: box
     name: canary_islands
     bbox: {lon_min: -18.5, lon_max: -13.0, lat_min: 27.3, lat_max: 29.5}
+    exclude: [upwelling]
   - kind: coastal_band
     name: upwelling
     width_km: 100
