@@ -101,7 +101,7 @@ flowchart LR
 
 **Detection.** For each calendar day, the climatological mean and the 90th percentile pool all baseline values within an 11-day window, then both curves are smoothed with a 31-day circular moving average. An event is at least five consecutive days above the threshold; events separated by two days or fewer are joined. Per event I report start, end, peak, duration, maximum, mean and cumulative intensity relative to the climatological mean, onset and decline rates, and the Hobday et al. (2018) category. Leap days follow the reference implementation. One difference: windows never reach outside the baseline years. On a 20-year synthetic series this implementation matches the reference `marineHeatWaves` code to 1e-13 when the baseline covers the series.
 
-**Regions.** The full box (lon -20.97 to -5.975, lat 19.55 to 34.525), the Canary Islands (lon -18.5 to -13, lat 27.3 to 29.5) and a coastal upwelling band: sea cells within 100 km of the African continent between 21 and 33 N. The continent is the largest connected land component of the product mask, so the islands' own coasts are excluded.
+**Regions.** The full box (lon -20.97 to -5.975, lat 19.55 to 34.525), the Canary Islands (lon -18.5 to -13, lat 27.3 to 29.5, minus the upwelling band) and a coastal upwelling band: sea cells within 100 km of the African continent between 21 and 33 N. The continent is the largest connected land component of the product mask, so the islands' own coasts are excluded. The band reaches into the islands box east of about -14.3; without the subtraction 542 native cells would be in both sub-regions. The two sub-regions share no cell, and both lie inside the full box.
 
 **Trends.** Per decade (1982-1991 to 2012-2021, plus 2022-2025 labelled partial): event count, heatwave days, mean duration, mean and maximum intensity. Annual series get a Theil-Sen slope per decade with a 95% moving-block bootstrap interval (3-year blocks, 2,000 resamples). The number of years used is written next to each slope.
 
@@ -119,7 +119,7 @@ An earlier version of this repository reported an RMSE of 0.119 K and an ACC of 
 - Event counts depend on the baseline. A 1982-2011 baseline under a warming trend turns much of the recent record into heatwave days; that is a property of the fixed-baseline definition, not a finding about variability.
 - The forecast grid is coarsened to 0.25 degrees, so the narrow upwelling front is blurred for the forecast task, while detection uses the native grid.
 - Heatwave days are defined on each region's area-mean series. A forecast can be verified on a heatwave day even if part of the region is not in a heatwave.
-- The sub-region bounds have been checked only against the synthetic land mask. `docs/figures/regions.png` from the first real run is the check against the product mask.
+- The sub-region bounds were checked by eye against the product mask in `regions.png` from the first real run, and their disjointness is tested on the real grid. The fixed 100 km band does not follow the seasonal upwelling front, so near Fuerteventura the split between the two sub-regions is geometric rather than oceanographic.
 - Aurora is experimental and outside the headline. The adapter has only run as a tiny randomly initialised stand-in on CPU. The 24 h step, the zero atmospheric placeholder input and an SST variable absent from the 0.25 degree pretrained checkpoint are all outside the conditions it was pretrained on.
 
 ## Layout
