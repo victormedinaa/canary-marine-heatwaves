@@ -123,7 +123,7 @@ Its numbers show that each stage works and nothing about the ocean.
 
 Each stage writes `manifest_<stage>.json` next to its outputs: the resolved config, package versions, the commit SHA (`git_commit`), whether tracked files matched that commit (`tracked_files_clean`), and any untracked paths (`untracked_present`, `untracked_paths`). Run the commands from a git checkout; outside one a stage stops with an error instead of writing an unknown revision.
 
-The run behind the headline took 62 minutes for `prepare` and 2 h 45 min for `headline` on my laptop CPU with two threads, by the stage times in its log: 9.4 minutes for detection, 2.5 for trends, 153 for the forecast stage (three U-Net seeds, 22 epochs in all) and under a minute for the ACC comparison and figures. Most U-Net epochs took 1.7 to 2 minutes; the second and third epochs of seed 0 took 43 and 26 minutes, and I have no record of what else the machine was doing then. The previous full run, before the region change, spent 82 minutes in the forecast stage.
+The run behind the headline took 62 minutes for `prepare` and 2 h 45 min for `headline` on my laptop CPU with two threads, by the timestamps in its log, `results/headline_run.log`: 9.4 minutes for detection, 2.5 for trends, 153 for the forecast stage (three U-Net seeds, 22 epochs in all) and under a minute for the ACC comparison and figures. Most U-Net epochs took 1.7 to 2 minutes. The first three epochs of seed 0 took about 46 (counted from the start of the forecast stage, so it includes the baselines), 43 and 26 minutes, and I have no record of what else the machine was doing then.
 
 ## Experimental: Aurora
 
