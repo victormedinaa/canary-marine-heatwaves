@@ -1,0 +1,26 @@
+# Generated using E.U. Copernicus Marine Service Information; https://doi.org/10.48670/moi-00169
+# Product: ESA SST CCI and C3S reprocessed sea surface temperature analyses (SST_GLO_SST_L4_REP_OBSERVATIONS_010_024), dataset ESACCI-GLO-SST-L4-REP-OBS-SST, version 202603.
+# ESA SST CCI analysis v3.0, CC BY 4.0. Dataset paper: Embury, O. et al. (2024). Satellite-based time-series of sea-surface temperature since 1980 for climate applications. Scientific Data 11, 326. https://doi.org/10.1038/s41597-024-03147-w
+model,epoch,train_loss,validation_loss,kept
+unet_seed0,1,0.4059,0.3016,False
+unet_seed0,2,0.3483,0.2965,False
+unet_seed0,3,0.3436,0.2960,False
+unet_seed0,4,0.3400,0.2941,False
+unet_seed0,5,0.3364,0.2934,False
+unet_seed0,6,0.3328,0.2889,False
+unet_seed0,7,0.3308,0.2851,True
+unet_seed0,8,0.3273,0.2905,False
+unet_seed1,1,0.3948,0.3067,False
+unet_seed1,2,0.3490,0.2954,False
+unet_seed1,3,0.3428,0.3084,False
+unet_seed1,4,0.3390,0.2916,True
+unet_seed1,5,0.3351,0.2967,False
+unet_seed1,6,0.3318,0.2947,False
+unet_seed2,1,0.4109,0.3046,False
+unet_seed2,2,0.3460,0.3039,False
+unet_seed2,3,0.3396,0.3010,False
+unet_seed2,4,0.3358,0.2996,False
+unet_seed2,5,0.3320,0.2903,False
+unet_seed2,6,0.3295,0.3121,False
+unet_seed2,7,0.3263,0.2880,False
+unet_seed2,8,0.3241,0.2879,True

@@ -1,0 +1,14 @@
+# Generated using E.U. Copernicus Marine Service Information; https://doi.org/10.48670/moi-00169
+# Product: ESA SST CCI and C3S reprocessed sea surface temperature analyses (SST_GLO_SST_L4_REP_OBSERVATIONS_010_024), dataset ESACCI-GLO-SST-L4-REP-OBS-SST, version 202603.
+# ESA SST CCI analysis v3.0, CC BY 4.0. Dataset paper: Embury, O. et al. (2024). Satellite-based time-series of sea-surface temperature since 1980 for climate applications. Scientific Data 11, 326. https://doi.org/10.1038/s41597-024-03147-w
+model,lead_days,pooled_mean_acc,anomaly_acc,n_days
+persistence,1,0.9953,0.9727,1449
+persistence,2,0.9889,0.9369,1449
+persistence,3,0.9825,0.9033,1449
+persistence,4,0.9770,0.8761,1449
+persistence,5,0.9717,0.8518,1449
+persistence,6,0.9667,0.8304,1449
+persistence,7,0.9617,0.8098,1449
+persistence,8,0.9569,0.7902,1449
+persistence,9,0.9521,0.7709,1449
+persistence,10,0.9473,0.7525,1449

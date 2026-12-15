@@ -1,0 +1,19 @@
+# Generated using E.U. Copernicus Marine Service Information; https://doi.org/10.48670/moi-00169
+# Product: ESA SST CCI and C3S reprocessed sea surface temperature analyses (SST_GLO_SST_L4_REP_OBSERVATIONS_010_024), dataset ESACCI-GLO-SST-L4-REP-OBS-SST, version 202603.
+# ESA SST CCI analysis v3.0, CC BY 4.0. Dataset paper: Embury, O. et al. (2024). Satellite-based time-series of sea-surface temperature since 1980 for climate applications. Scientific Data 11, 326. https://doi.org/10.1038/s41597-024-03147-w
+decade,partial,n_years,events,events_per_year,heatwave_days,heatwave_days_per_year,mean_duration_days,mean_intensity_c,max_intensity_c,region
+1982-1991,False,10,5,0.5000,78,7.8000,15.6000,1.1380,1.8054,canary_box
+1992-2001,False,10,17,1.7000,348,34.8000,20.4706,0.9671,1.6065,canary_box
+2002-2011,False,10,28,2.8000,557,55.7000,19.8929,0.9605,1.8892,canary_box
+2012-2021,False,10,25,2.5000,461,46.1000,18.4400,0.9766,1.9424,canary_box
+2022-2025,True,4,15,3.7500,774,193.5000,51.6000,0.9849,2.4703,canary_box
+1982-1991,False,10,16,1.6000,122,12.2000,7.6250,1.0334,2.0747,canary_islands
+1992-2001,False,10,15,1.5000,386,38.6000,25.7333,1.0838,2.0965,canary_islands
+2002-2011,False,10,25,2.5000,495,49.5000,19.8000,1.0384,2.3053,canary_islands
+2012-2021,False,10,16,1.6000,472,47.2000,29.5000,1.1223,2.0920,canary_islands
+2022-2025,True,4,14,3.5000,690,172.5000,49.2857,1.0796,2.6271,canary_islands
+1982-1991,False,10,17,1.7000,181,18.1000,10.6471,1.2992,2.6197,upwelling
+1992-2001,False,10,14,1.4000,290,29.0000,20.7143,1.4040,2.2954,upwelling
+2002-2011,False,10,27,2.7000,447,44.7000,16.5556,1.3420,2.7596,upwelling
+2012-2021,False,10,19,1.9000,291,29.1000,15.3158,1.3900,2.9254,upwelling
+2022-2025,True,4,15,3.7500,288,72.0000,19.2000,1.4787,3.3211,upwelling

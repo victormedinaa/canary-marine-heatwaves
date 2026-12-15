@@ -1,0 +1,7 @@
+# Generated using E.U. Copernicus Marine Service Information; https://doi.org/10.48670/moi-00169
+# Product: ESA SST CCI and C3S reprocessed sea surface temperature analyses (SST_GLO_SST_L4_REP_OBSERVATIONS_010_024), dataset ESACCI-GLO-SST-L4-REP-OBS-SST, version 202603.
+# ESA SST CCI analysis v3.0, CC BY 4.0. Dataset paper: Embury, O. et al. (2024). Satellite-based time-series of sea-surface temperature since 1980 for climate applications. Scientific Data 11, 326. https://doi.org/10.1038/s41597-024-03147-w
+region,year,events_in_record,events_touching_year,peak_extent_fraction,peak_extent_date,found,start,end,peak,duration_days,intensity_max,intensity_mean,intensity_cumulative,rate_onset,rate_decline,category,rank_duration_days,rank_intensity_max,rank_intensity_cumulative
+canary_box,2023,90,2,0.9707,2023-10-20,True,2023-02-27,2024-05-26,2023-06-26,455,2.4703,1.4952,680.3256,0.0149,0.0052,severe,1,1,1
+canary_islands,2023,86,3,1.0000,2023-04-29,True,2023-04-13,2024-05-24,2023-06-10,408,2.6271,1.5923,649.6656,0.0308,0.0052,severe,1,1,1
+upwelling,2023,92,5,0.9752,2023-06-09,True,2023-05-25,2023-07-20,2023-06-09,57,3.3211,2.0192,115.0942,0.1592,0.0604,severe,2,1,2
