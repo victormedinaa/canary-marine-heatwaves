@@ -1,0 +1,161 @@
+{
+  "stage": "detect",
+  "created_utc": "2026-12-14T21:38:38+00:00",
+  "git_commit": "8c79ae629b42c30ad8f9ff974d3de3556a017304",
+  "tracked_files_clean": true,
+  "untracked_present": true,
+  "untracked_paths": [
+    "results/"
+  ],
+  "packages": {
+    "canary-mhw": "0.2.0",
+    "copernicusmarine": "2.5.2",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2",
+    "scipy": "1.18.1",
+    "torch": "2.15.0+cpu",
+    "xarray": "2026.12.0"
+  },
+  "config": {
+    "name": "canary",
+    "source": "copernicus",
+    "data": {
+      "product_id": "SST_GLO_SST_L4_REP_OBSERVATIONS_010_024",
+      "product_title": "ESA SST CCI and C3S reprocessed sea surface temperature analyses",
+      "product_doi": "10.48670/moi-00169",
+      "dataset_id": "ESACCI-GLO-SST-L4-REP-OBS-SST",
+      "dataset_version": "202603",
+      "sst_variable": "analysed_sst",
+      "mask_variable": "mask",
+      "mask_date": "2000-01-01",
+      "bbox": {
+        "lon_min": -20.97,
+        "lon_max": -5.975,
+        "lat_min": 19.55,
+        "lat_max": 34.525
+      },
+      "period": {
+        "first": 1982,
+        "last": 2025
+      },
+      "raw_dir": "data/raw/canary",
+      "store": "data/processed/canary/sst.zarr",
+      "coarse_store": "data/processed/canary/sst_coarse.zarr",
+      "spatial_chunk": 50
+    },
+    "synthetic": null,
+    "sample": null,
+    "regions": [
+      {
+        "kind": "box",
+        "name": "canary_box",
+        "bbox": {
+          "lon_min": -20.97,
+          "lon_max": -5.975,
+          "lat_min": 19.55,
+          "lat_max": 34.525
+        },
+        "exclude": []
+      },
+      {
+        "kind": "box",
+        "name": "canary_islands",
+        "bbox": {
+          "lon_min": -18.5,
+          "lon_max": -13.0,
+          "lat_min": 27.3,
+          "lat_max": 29.5
+        },
+        "exclude": [
+          "upwelling"
+        ]
+      },
+      {
+        "kind": "coastal_band",
+        "name": "upwelling",
+        "width_km": 100.0,
+        "lat_min": 21.0,
+        "lat_max": 33.0
+      }
+    ],
+    "detection": {
+      "baseline": {
+        "first": 1982,
+        "last": 2011
+      },
+      "window_half_width_days": 5,
+      "smoothing_width_days": 31,
+      "percentile": 90.0,
+      "min_duration_days": 5,
+      "max_gap_days": 2,
+      "map_coarsen": 1
+    },
+    "trends": {
+      "decade_start": 1982,
+      "decade_length_years": 10,
+      "bootstrap_block_years": 3,
+      "bootstrap_samples": 2000,
+      "seed": 0
+    },
+    "event_year": 2023,
+    "forecast": {
+      "coarsen": 5,
+      "max_lead_days": 10,
+      "history_days": 3,
+      "splits": {
+        "train": {
+          "first": 1982,
+          "last": 2020
+        },
+        "validation": {
+          "first": 2021,
+          "last": 2021
+        },
+        "test": {
+          "first": 2022,
+          "last": 2025
+        }
+      },
+      "bootstrap_block_days": 10,
+      "bootstrap_samples": 1000,
+      "models": [
+        "persistence",
+        "damped_persistence",
+        "climatology",
+        "unet"
+      ],
+      "unet": {
+        "base_channels": 16,
+        "depth": 2,
+        "epochs": 8,
+        "batch_size": 32,
+        "learning_rate": 0.001,
+        "patience_epochs": 2,
+        "max_train_samples": null,
+        "seeds": [
+          0,
+          1,
+          2
+        ]
+      },
+      "aurora": {
+        "size": "tiny",
+        "checkpoint_repo": "microsoft/aurora",
+        "checkpoint_name": "aurora-0.25-pretrained.ckpt",
+        "checkpoint_revision": "0be7e57c685dac86b78c4a19a3ab149d13c6a3dd",
+        "use_lora": true,
+        "train_steps": 2,
+        "batch_size": 1,
+        "learning_rate": 0.0003,
+        "device": "cpu"
+      },
+      "seed": 0
+    },
+    "output_dir": "results"
+  },
+  "regions": [
+    "canary_box",
+    "canary_islands",
+    "upwelling"
+  ]
+}

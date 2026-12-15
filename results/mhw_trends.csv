@@ -1,0 +1,16 @@
+# Generated using E.U. Copernicus Marine Service Information; https://doi.org/10.48670/moi-00169
+# Product: ESA SST CCI and C3S reprocessed sea surface temperature analyses (SST_GLO_SST_L4_REP_OBSERVATIONS_010_024), dataset ESACCI-GLO-SST-L4-REP-OBS-SST, version 202603.
+# ESA SST CCI analysis v3.0, CC BY 4.0. Dataset paper: Embury, O. et al. (2024). Satellite-based time-series of sea-surface temperature since 1980 for climate applications. Scientific Data 11, 326. https://doi.org/10.1038/s41597-024-03147-w
+region,metric,slope_per_decade,ci_low,ci_high,n_years,block_years,bootstrap_samples
+canary_box,events,0.6667,0.0000,0.9524,44,3,2000
+canary_box,heatwave_days,19.5455,2.6667,33.7515,44,3,2000
+canary_box,intensity_mean,-0.0178,-0.0640,0.0334,31,3,2000
+canary_box,intensity_max,0.0008,-0.1044,0.1763,31,3,2000
+canary_islands,events,0.3280,0.0000,0.5263,44,3,2000
+canary_islands,heatwave_days,18.3046,-0.0000,28.7500,44,3,2000
+canary_islands,intensity_mean,0.0321,0.0061,0.0838,30,3,2000
+canary_islands,intensity_max,0.0859,-0.0023,0.2215,30,3,2000
+upwelling,events,0.3125,0.0000,0.7692,44,3,2000
+upwelling,heatwave_days,5.9762,-1.4286,16.0000,44,3,2000
+upwelling,intensity_mean,0.0351,-0.0156,0.0699,36,3,2000
+upwelling,intensity_max,0.1412,0.0079,0.2807,36,3,2000
