@@ -76,7 +76,7 @@ strict = true
 files = ["src"]
 
 [[tool.mypy.overrides]]
-module = ["copernicusmarine.*", "aurora.*", "scipy.*", "zarr.*"]
+module = ["copernicusmarine.*", "aurora.*", "huggingface_hub.*", "scipy.*", "zarr.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
