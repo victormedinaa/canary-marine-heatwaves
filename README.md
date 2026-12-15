@@ -12,7 +12,7 @@ How have marine heatwaves around the Canary Islands and along the north-west Afr
 
 ## What the record shows
 
-Heatwave days per year around the Canary Islands rose from 12 in 1982-1991 to 47 in 2012-2021 and 172.5 in the partial decade 2022-2025. The first and fourth decades both had 16 events: between them, heatwaves around the islands got longer, not more frequent. The 2023 event is the longest and most intense in the 44-year record for the islands and the whole box. Persistence forecasts lose no measurable skill on heatwave days in either of those regions; damped persistence and the U-Net, which beat persistence on normal days at most leads, lose to it on heatwave days at every lead and in every region.
+Heatwave days per year around the Canary Islands rose from 12 in 1982-1991 to 47 in 2012-2021 and 172.5 in the partial decade 2022-2025. The first and fourth decades both had 16 events: between them, heatwaves around the islands got longer, not more frequent. The 2023 event is the longest and most intense in the 44-year record for the islands and the whole box. The forecast results cover only the 2022-2025 test years, where that one event spans 455 of the 774 heatwave days in the box. In those years persistence was no worse on heatwave days than on normal days in the box and around the islands. Damped persistence and the U-Net beat persistence on normal days at most leads, but on heatwave days their point estimates are worse than persistence at every lead in every region. Of their 120 heatwave-day skill intervals, 15 include zero (`results/forecast_skill.csv`).
 
 Every number in this section comes from one run at commit 8c79ae6 on the full 0.05 degree grid, 1982-2025. Each `results/manifest_<stage>.json` records that commit and a clean tracked tree. From the repository root, with the raw data downloaded:
 
@@ -28,12 +28,12 @@ Heatwaves of the area-mean SST of each region against a fixed 1982-2011 baseline
 | Region | Events, 1982-2025 | Events per year, 1982-1991 / 2012-2021 | Heatwave days per year, 1982-1991 / 2012-2021 / 2022-2025 (partial) | Heatwave days per year, change per decade (95% CI) |
 |---|---|---|---|---|
 | Canary box | 90 | 0.5 / 2.5 | 7.8 / 46.1 / 193.5 | +19.5 (+2.7 to +33.8) |
-| Canary Islands | 86 | 1.6 / 1.6 | 12.2 / 47.2 / 172.5 | +18.3 (0.0 to +28.8) |
+| Canary Islands | 86 | 1.6 / 1.6 | 12.2 / 47.2 / 172.5 | +18.3 (-0.0 to +28.8) |
 | Coastal upwelling | 92 | 1.7 / 1.9 | 18.1 / 29.1 / 72.0 | +6.0 (-1.4 to +16.0) |
 
 Sources: `results/mhw_decades.csv`, `results/mhw_trends.csv`, event counts from `results/event_2023.csv` (`events_in_record`).
 
-Mean event duration around the islands went from 7.6 days in 1982-1991 to 29.5 days in 2012-2021. In the upwelling band, heatwave days rose less and the interval of the trend includes zero. Trends in intensity are small: mean intensity around the islands rises by 0.032 degC per decade (0.006 to 0.084, 30 years with events) and maximum intensity in the band by 0.14 degC per decade (0.008 to 0.28, 36 years); every other intensity interval includes zero (`results/mhw_trends.csv`).
+Mean event duration around the islands went from 7.6 days in 1982-1991 to 29.5 days in 2012-2021. Around the islands the trend interval reaches zero, so at 95% the trend alone does not separate from no change; the rise rests on the decade means. In the upwelling band, heatwave days rose less and the interval of the trend includes zero. Trends in intensity are small: mean intensity around the islands rises by 0.032 degC per decade (0.006 to 0.084, 30 years with events) and maximum intensity in the band by 0.14 degC per decade (0.008 to 0.28, 36 years); every other intensity interval includes zero (`results/mhw_trends.csv`).
 
 ![Heatwave days and events per year by decade](docs/figures/decades.png)
 
