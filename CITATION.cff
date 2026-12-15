@@ -5,7 +5,7 @@ authors:
   - family-names: Medina
     given-names: Victor
 license: MIT
-repository-code: "https://github.com/victormedinaa/OceanAuroraForecast"
+repository-code: "https://github.com/victormedinaa/canary-marine-heatwaves"
 version: 0.2.0
 keywords:
   - marine heatwaves

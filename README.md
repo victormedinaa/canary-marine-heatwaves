@@ -1,6 +1,6 @@
 # Canary marine heatwaves
 
-[![CI](https://github.com/victormedinaa/OceanAuroraForecast/actions/workflows/ci.yml/badge.svg)](https://github.com/victormedinaa/OceanAuroraForecast/actions/workflows/ci.yml)
+[![CI](https://github.com/victormedinaa/canary-marine-heatwaves/actions/workflows/ci.yml/badge.svg)](https://github.com/victormedinaa/canary-marine-heatwaves/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](pyproject.toml)
 
